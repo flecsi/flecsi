@@ -335,6 +335,7 @@ struct field : data::detail::field_base<T, L> {
   template<class Topo, typename Topo::index_space Space = Topo::default_space()>
   struct definition : Register<Topo, Space> {
     using Topology = Topo;
+    static constexpr auto space = Space;
     using Field = field;
 
     /// The field reference type produced by this definition type.
