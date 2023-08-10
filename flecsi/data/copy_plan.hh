@@ -34,10 +34,7 @@ inline const field<data::intervals::Value>::definition<intervals>
 struct copy_plan {
   using Sizes = detail::intervals::coloring;
 
-  template<class P,
-    typename P::index_space S = P::default_space(),
-    class D,
-    class F>
+  template<class P, P::index_space S = P::default_space(), class D, class F>
   copy_plan(scheduler & s,
     topology<P> & t,
     const Sizes & ndests,
@@ -61,9 +58,18 @@ struct copy_plan {
   }
 
   // Return the field id of pointers
-  template<class T, typename T::index_space S>
+  template<class T, T::index_space S>
   static field_id_t get_field_id() {
     return pointers<T, S>.fid;
+  }
+
+  auto itvls() {
+    return detail::intervals::field(dest_ptrs_);
+  }
+
+  template<class P, P::index_space S = P::default_space()>
+  static auto ptrs(topology<P> & t, util::constant<S>) {
+    return pointers<P, S>(t);
   }
 
 private:
@@ -71,7 +77,7 @@ private:
   intervals dest_;
   copy_engine engine;
 
-  template<class T, typename T::index_space S>
+  template<class T, T::index_space S>
   static inline const field<copy_engine::Point>::definition<T, S> pointers;
 }; // struct copy_plan
 
