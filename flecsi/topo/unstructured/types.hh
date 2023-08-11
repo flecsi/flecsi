@@ -415,6 +415,62 @@ init_connectivity(
 
 } // namespace topo
 
+template<>
+struct util::serial::traits<topo::unstructured_impl::peer_entities> {
+  using type = topo::unstructured_impl::peer_entities;
+  static void put(auto w, const type & c) {
+    w(c.shared);
+    w(c.ghost);
+  }
+  static type get(scan s) {
+    return type{s, s};
+  }
+};
+
+template<>
+struct util::serial::traits<topo::unstructured_impl::index_color> {
+  using type = topo::unstructured_impl::index_color;
+  static void put(auto w, const type & c) {
+    w(c.entities);
+    w(c.peers);
+    w(c.cnx_allocs);
+  }
+  static type get(scan s) {
+    return type{s, s, s};
+  }
+};
+
+template<>
+struct util::serial::traits<topo::unstructured_base::coloring::index_space> {
+  using type = topo::unstructured_base::coloring::index_space;
+  static void put(auto w, const type & c) {
+    w(c.peers);
+    w(c.partitions);
+    w(c.colors);
+    w(c.num_intervals);
+  }
+  static type get(scan s) {
+    std::vector<std::vector<Color>> peers = s;
+    std::vector<std::size_t> partitions = s;
+    std::vector<topo::unstructured_base::index_color> colors = s;
+    std::vector<std::size_t> num_intervals = s;
+    return type{peers, partitions, colors, num_intervals};
+  }
+};
+
+template<>
+struct util::serial::traits<topo::unstructured_base::coloring> {
+  using type = topo::unstructured_base::coloring;
+  static void put(auto w, const type & c) {
+    w(c.colors);
+    w(c.idx_spaces);
+    w(c.color_peers);
+  }
+  static type get(scan s) {
+    return type{s, s, s};
+  }
+};
+
 } // namespace flecsi
 
 #endif
