@@ -40,6 +40,10 @@ template<auto V, auto... VV>
 constexpr const auto & first_constant<V, VV...> = V;
 } // namespace detail
 
+template<bool B, auto X, auto Y>
+constexpr auto conditional_v =
+  std::conditional_t<B, constant<X>, constant<Y>>::value;
+
 // Non-type template parameters must be fixed-size through C++26, so we must
 // use a type to hold an arbitrary amount of information, but there's no need
 // to convert each to a type separately.

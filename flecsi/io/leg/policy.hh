@@ -152,12 +152,8 @@ checkpoint_task(const Legion::Task * task,
           Legion::coord_t,
           Realm::AffineAccessor<char, 2, Legion::coord_t>>
           acc_fid(pr, fid, item_size);
-        [] {
-          if constexpr(W)
-            return H5Dwrite;
-          else
-            return H5Dread;
-        }()(hdf5::dataset(checkpoint_file.hdf5_file_id, name.c_str()),
+        util::conditional_v<W, H5Dwrite, H5Dread>(
+          hdf5::dataset(checkpoint_file.hdf5_file_id, name.c_str()),
           hdf5::datatype::bytes(item_size),
           H5S_ALL,
           H5S_ALL,

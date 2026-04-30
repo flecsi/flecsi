@@ -55,12 +55,7 @@ struct io_interface {
     const plist xfer_plist_id(H5P_DATASET_XFER);
     H5Pset_dxpl_mpio(xfer_plist_id, H5FD_MPIO_COLLECTIVE);
 
-    [] {
-      if constexpr(W)
-        return H5Dwrite;
-      else
-        return H5Dread;
-    }()(dataset_id,
+    util::conditional_v<W, H5Dwrite, H5Dread>(dataset_id,
       datatype::bytes(item_size),
       mem_dataspace_id,
       file_dataspace_id,
