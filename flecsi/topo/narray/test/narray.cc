@@ -284,7 +284,7 @@ void
 allocate_field(field<std::size_t>::accessor<ro, ro> f,
   topo::resize::Field::accessor<wo> a,
   util::id sz) noexcept {
-  a = f.span().size() * sz;
+  a->set(f.span().size() * sz);
 }
 
 bool

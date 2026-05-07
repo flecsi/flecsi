@@ -23,16 +23,33 @@ using subrow = std::pair<util::id, util::id>; // [begin, end)
 
 // The size types are independent of backend:
 struct prefixes_base {
-  // A helper allowing to detect when resizing can be skipped
+  /// Information for determining the size of a field.
+  /// \ingroup data
   struct size_request {
     constexpr size_request() = default;
-    constexpr size_request(std::size_t sz, bool rsz_req = false)
+    /// Convertible from an integer (for assignment).
+    /// \deprecated Use \c set.
+    [[deprecated("use set")]]
+    constexpr size_request(std::size_t sz)
+      : size_request(sz, false) {}
+    constexpr size_request(std::size_t sz, bool rsz_req)
       : sz(sz), hard(rsz_req) {}
-    constexpr operator std::size_t() const {
+    /// Convertible to an integer.
+    /// \deprecated Use \c get.
+    [[deprecated("use get")]] constexpr operator std::size_t() const {
       return sz;
     }
     constexpr bool required() const {
       return hard;
+    }
+
+    /// Request a size.
+    constexpr void set(std::size_t n) {
+      sz = n;
+    }
+    /// Return the requested size.
+    constexpr std::size_t get() const {
+      return sz;
     }
 
   private:

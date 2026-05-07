@@ -32,6 +32,7 @@ Deprecated
     * ``row::shrink_to_fit`` |mdash| omit when using ``mutator::reserve``
 
   * ``total`` and ``span`` in ``ragged`` accessors |mdash| use ``std::ranges::join_view``
+  * That ``size_request`` is convertible from and to an integer |mdash| use its explicit interface
 
 * Execution
 
@@ -63,6 +64,7 @@ New features
 
   * ``params_tag`` is a base class for user-defined classes that are a composition of task-parameter types (like field accessors).
   * ``arg_tag`` is a base class for user-defined classes that specifiy custom handling as a task argument.
+  * ``size_request`` is the element type of the fields that store index-space sizes.
   * ``field::definition::Reference`` is the type of field references obtained from the field definition.
 
 * Execution

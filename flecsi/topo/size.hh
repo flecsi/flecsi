@@ -22,8 +22,7 @@ namespace flecsi::topo {
 /// Types for resizing partitions.
 /// \endif
 struct resize : specialization<column, resize> {
-  /// \link flecsi::field `field`\endlink for storing sizes of a type
-  /// that is assignable from and convertible to an integer
+  /// \link flecsi::field `field`\endlink of \c size_request
   using Field = data::prefixes_base::Field;
   static const Field::definition<resize> field;
   /// The reference type corresponding to the field for storing sizes.

@@ -145,7 +145,7 @@ protected:
   static void update_sizes_copy_task(exec::cpu s,
     topo::resize::Field::accessor<wo> a,
     field<id>::accessor<ro> cpy) noexcept {
-    a = cpy[s.launch().index];
+    a->set(cpy[s.launch().index]);
   } // update_sizes_copy_task
 
   // Using reduction as a gather copy
@@ -371,7 +371,7 @@ protected:
       } // for
     } // for
     if constexpr(count)
-      maybe_probes = nprobes;
+      maybe_probes->set(nprobes);
     return nprobes;
   } // probes_task
 
@@ -452,7 +452,7 @@ protected:
         continue;
       total += cpy[c * i + s.launch().index];
     }
-    a = total;
+    a->set(total);
   } // update_sizes_task
 
   static void update_bound_task(

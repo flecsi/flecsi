@@ -860,7 +860,7 @@ public:
   void bind(auto s) { // from the exec machinery
     const auto n = acc.get_base().span().size(); // for capture
     s.executor().forall(sr, sz.get_base().span()) {
-      sr = {n}; // default, trivial resizing information
+      sr = {n, false}; // default, trivial resizing information
     };
     over = std::make_shared<TaskBuffer>(
       std::is_same_v<decltype(s), exec::gpu> ? 0 : size());

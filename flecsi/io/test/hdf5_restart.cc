@@ -21,7 +21,7 @@ const field<int, ragged>::definition<mesh1d> m_field_r1, m_field_r2;
 
 void
 allocate(topo::resize::Field::accessor<wo> a) noexcept {
-  a = 64;
+  a->set(64);
 }
 
 void

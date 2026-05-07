@@ -209,7 +209,7 @@ struct fixed_mesh
     const std::vector<base::index_color> * vic,
     flecsi::exec::group::match,
     flecsi::exec::mapping::point us) noexcept {
-    a = get_list<E>((*vic)[us.local().index]).size();
+    a->set(get_list<E>((*vic)[us.local().index]).size());
   }
 
   template<entity_list E>

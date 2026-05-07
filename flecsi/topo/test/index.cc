@@ -38,7 +38,7 @@ constexpr std::size_t column = 42;
 
 void
 allocate(exec::cpu s, topo::resize::Field::accessor<wo> a) noexcept {
-  a = s.launch().index + 1;
+  a->set(s.launch().index + 1);
 }
 void
 irows(exec::cpu s, intN::mutator<wo> r) noexcept {
@@ -337,7 +337,7 @@ index_driver(scheduler & s) {
     EXPECT_EQ(s.test<part>(exec::on, particles(a)), 0);
     arag(a).get_elements().resize_with([&](topo::resize::FieldReference sz) {
       s.execute<*[](topo::resize::Field::accessor<wo> a, util::id n) noexcept {
-        a = n;
+        a->set(n);
       }>(sz, np + 2);
     });
 
