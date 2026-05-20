@@ -475,6 +475,21 @@ private:
     std::string name;
   };
 
+  template<typename T>
+  struct custom : entry {
+    custom(T & d, std::string name) : entry(std::move(name)), data(d) {}
+
+  private:
+    void checkpoint(const cursor<true> & cur) const override {
+      cur.checkpoint_object(name, data);
+    }
+    void checkpoint(const cursor<false> & cur) const override {
+      cur.checkpoint_object(name, data);
+    }
+
+    T & data;
+  };
+
   template<class P>
   struct topology;
 
@@ -553,6 +568,15 @@ public:
     auto & ret = *ptr;
     topologies.push_back(std::move(ptr));
     return ret;
+  }
+
+  /// Register custom data; on restart, it is assigned from the saved value.
+  /// \param name must not begin with \c _
+  /// \tparam T \ref serial "serializable"
+  template<typename T>
+  void add(T & d, std::optional<std::string> name = std::nullopt) {
+    data.push_back(std::make_unique<custom<T>>(
+      d, entry::make_name(name, "data", data.size())));
   }
 
   /// Transfer data to or from a fileset.

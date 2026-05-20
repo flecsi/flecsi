@@ -19,7 +19,6 @@ poisson::action::solve(control_policy & cp) {
   double err{std::numeric_limits<double>::max()};
 
   const unsigned short sub = 100;
-  std::size_t ita{0};
 
   // The tracing utility traces and optimizes loops during a Legion run. In this
   // case a do-while loop will be analysed at every calls to the solve action.
@@ -42,16 +41,16 @@ poisson::action::solve(control_policy & cp) {
       s.execute<task::red>(exec::on, cp.m, ud(*cp.m), fd(*cp.m));
       s.execute<task::black>(exec::on, cp.m, ud(*cp.m), fd(*cp.m));
     } // for
-    ita += sub;
+    cp.iterations += sub;
 
     s.execute<task::discrete_operator>(cp.m, ud(*cp.m), Aud(*cp.m));
     auto residual =
       s.reduce<task::diff, exec::fold::sum>(cp.m, fd(*cp.m), Aud(*cp.m));
     err = std::sqrt(residual.get());
-    flog(info) << "residual: " << err << " (" << ita << " iterations)"
+    flog(info) << "residual: " << err << " (" << cp.iterations << " iterations)"
                << std::endl;
     flog::flush();
-  } while(err > error_tol.value() && ita < max_iterations.value());
+  } while(err > error_tol.value() && cp.iterations < max_iterations.value());
 
   if(checkpoint_path.has_value())
     save_checkpoint(cp);

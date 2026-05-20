@@ -408,6 +408,7 @@ checkpoint_restart_driver(scheduler & s) {
     }
     auto filename = base_name + (Attach ? "_w" : "_wo") + ".dat";
     auto num_files = 2; // FLECSI_BACKEND == FLECSI_BACKEND_legion ? 1 : 2;
+    auto sim_init = std::to_string(s.runtime().process());
 
     io::manifest m;
     topo::global::ptr gtopo;
@@ -415,6 +416,7 @@ checkpoint_restart_driver(scheduler & s) {
     user_topo::ptr utopo;
     mesh1d::ptr m1;
     fixed_mesh::ptr um;
+    std::string sim_data;
 
     if(!restart_mode.value()) {
       s.allocate(gtopo, 2);
@@ -432,8 +434,11 @@ checkpoint_restart_driver(scheduler & s) {
 
       init_narray(s, m1);
       init_unstructured(s, um);
+
+      sim_data = sim_init;
     }
 
+    m.add(sim_data);
     m.add(gtopo).add(gfield);
     m.add(itopo).add(ifield);
     m.add(utopo, "user").add(ufield);
@@ -462,6 +467,7 @@ checkpoint_restart_driver(scheduler & s) {
       EXPECT_EQ(s.test<check_user>(exec::on, ufield(*utopo)), 0);
       EXPECT_EQ(check_narray(s, m1), 0);
       EXPECT_EQ(check_unstructured(s, um), 0);
+      EXPECT_EQ(sim_data, sim_init);
     }
   };
 }

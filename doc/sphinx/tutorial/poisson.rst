@@ -77,6 +77,9 @@ must not be given; otherwise, they are required.
 The data to checkpoint are registered in ``checkpoint.cc``.
 Registering a topology with ``add`` returns an object to which its
 fields can be added.
+Besides topologies and fields, any serializable value (see
+``util::serial``) can be registered: here, the number of completed
+solver iterations, which is stored in the control policy.
 Each ``add`` takes an optional name under which the data is stored in
 the file.
 Without one, topologies and other data are numbered in the order of

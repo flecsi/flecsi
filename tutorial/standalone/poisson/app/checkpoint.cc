@@ -17,6 +17,7 @@ registry(poisson::control_policy & cp) {
     .add(poisson::ud, "u")
     .add(poisson::fd, "f")
     .add(poisson::sd, "solution");
+  man.add(cp.iterations, "iterations");
   return man;
 }
 } // namespace
@@ -24,7 +25,8 @@ registry(poisson::control_policy & cp) {
 void
 poisson::save_checkpoint(control_policy & cp) {
   auto & s = cp.scheduler();
-  flog(info) << "Writing checkpoint " << checkpoint_path.value() << std::endl;
+  flog(info) << "Writing checkpoint " << checkpoint_path.value() << " after "
+             << cp.iterations << " iterations" << std::endl;
   // Write checkpoint
   auto file = io::checkpoint_file::open<true>(
     checkpoint_path.value(), s.runtime().processes());
@@ -38,5 +40,6 @@ poisson::load_checkpoint(control_policy & cp) {
   auto file = io::checkpoint_file::open<false>(
     restart_path.value(), s.runtime().processes());
   registry(cp).checkpoint<false>(s, file);
-  flog(info) << "Restarting from " << restart_path.value() << std::endl;
+  flog(info) << "Restarting from " << restart_path.value() << " after "
+             << cp.iterations << " iterations" << std::endl;
 } // load_checkpoint
