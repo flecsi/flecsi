@@ -246,7 +246,7 @@ array_ref(scheduler &) {
     EXPECT_TRUE(UNIT_EQUAL_BLESSED("array_ref.blessed"));
 #endif
 
-    flecsi::util::vector_ref vr{span(plain_array)};
+    flecsi::util::vector_ref vr{std::span(plain_array, length)}; // dynamic
     EXPECT_TRUE(vr.empty());
     EXPECT_EQ(vr.data(), plain_array);
     EXPECT_EQ(vr.begin(), vr.end());

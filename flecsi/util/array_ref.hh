@@ -139,7 +139,7 @@ to_vector(span<T> s) {
 template<class T>
 struct vector_ref {
 private:
-  using span = util::span<T>;
+  using span = std::span<T>;
 
 public:
   using value_type = typename span::value_type;
@@ -149,7 +149,7 @@ public:
   using const_reference = typename span::const_reference;
   using pointer = typename span::pointer;
   using const_pointer = typename span::const_pointer;
-  using iterator = typename span::iterator;
+  using iterator = pointer;
   using const_iterator = const_pointer; // std::span lacks this in C++20
   using reverse_iterator = std::reverse_iterator<iterator>;
   using const_reverse_iterator = std::reverse_iterator<const_iterator>;
@@ -157,8 +157,7 @@ public:
   /// Wrap an array.  Elements past the size are taken to be out of lifetime.
   /// \param s underlying array
   /// \param sz number of existing elements
-  constexpr vector_ref(span s = {}, size_type sz = 0)
-    : s(s), e(s.begin() + sz) {}
+  constexpr vector_ref(span s = {}, size_type sz = 0) : s(s), e(begin() + sz) {}
 
   constexpr void assign(size_type n, const value_type & v) {
     reserve(n);
@@ -193,7 +192,7 @@ public:
   }
 
   constexpr iterator begin() const noexcept {
-    return s.begin();
+    return s.data();
   }
   constexpr const_iterator cbegin() const noexcept {
     return begin();
@@ -316,7 +315,7 @@ public:
 private:
   template<class U>
   constexpr void append(U && u) {
-    if(e == s.end())
+    if(e == s.data() + s.size())
       throw std::length_error("vector_ref full");
     new(e) value_type(std::forward<U>(u));
     ++e; // on success only
