@@ -269,9 +269,12 @@ public:
       slide(i, n);
       std::copy(a, mid, i);
     }
-    else
+    else { // no size available
+      const iterator m = e;
       for(; a != b; ++a)
-        insert(i, *a); // no size available
+        append(*a);
+      std::rotate(i, m, e);
+    }
     return i;
   }
   constexpr void push_back(const value_type & v) {

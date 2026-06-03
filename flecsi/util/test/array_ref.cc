@@ -264,15 +264,19 @@ array_ref(scheduler &) {
     EXPECT_EQ(vr.size(), vr.back());
     vr.resize(3);
     EXPECT_EQ(vr.back(), 0);
-    vr.insert(vr.begin(), 9);
-    EXPECT_EQ(vr.size(), 4);
-    EXPECT_EQ(vr.front(), 9);
+    {
+      std::istringstream inp("0 1");
+      vr.insert(vr.begin(), std::istream_iterator<float>(inp), {});
+    }
+    ASSERT_EQ(vr.size(), 5);
+    for(int i = 0; i < 3; ++i)
+      EXPECT_EQ(vr[i], i);
     EXPECT_EQ(vr.back(), 0);
     vr.resize(2);
     vr.insert(vr.begin() + 1, 2, 0.25); // inserting more than is moving
     ASSERT_EQ(vr.size(), 4);
     EXPECT_EQ(vr[2], 0.25);
-    EXPECT_EQ(vr.at(3), 2);
+    EXPECT_EQ(vr.at(3), 1);
     vr.clear();
 
     {
