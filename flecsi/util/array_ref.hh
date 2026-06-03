@@ -307,11 +307,6 @@ public:
     guard.fail = false;
   }
 
-  constexpr void swap(vector_ref & v) noexcept {
-    std::swap(s, v.s);
-    std::swap(e, v.e);
-  }
-
 private:
   template<class U>
   constexpr void append(U && u) {
