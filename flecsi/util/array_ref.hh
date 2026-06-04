@@ -133,7 +133,7 @@ to_vector(span<T> s) {
 
 /// \cond core
 
-/// A non-owning minimal std::vector interface backed by a fixed-size array.
+/// A non-owning std::inplace_vector from C++26.
 /// \warning The destructor does not destroy any elements; call \c clear first
 ///   or call \c size to discover how many to destroy later.
 template<class T>
@@ -301,7 +301,7 @@ public:
 
     for(; sz > n; --sz)
       pop_back();
-    // uninitialized_value_construct isn't constexpr:
+    // uninitialized_value_construct isn't constexpr until C++26:
     for(; sz < n; ++sz, ++e)
       new(e) value_type();
     guard.fail = false;
@@ -329,7 +329,7 @@ private:
   }
   // Move elements to make space for n elements starting from i.  [end(),i+n)
   // must already have been populated for exception safety; end() is adjusted
-  // here.  Note that std::uninitialized_move is not constexpr.
+  // here.  Note that std::uninitialized_move_n is not constexpr until C++26.
   void slide(iterator i, size_type n) {
     if(!n)
       return; // std::move_backward doesn't allow no-op usage
