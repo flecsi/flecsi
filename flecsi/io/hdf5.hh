@@ -6,11 +6,13 @@
 #ifndef FLECSI_IO_HDF5_HH
 #define FLECSI_IO_HDF5_HH
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <hdf5.h>
 #include <mpi.h>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "flecsi/flog.hh"
@@ -244,6 +246,14 @@ struct type_traits<float> {
 namespace detail {
 template<typename T>
 concept has_h5_type = requires { type_traits<T>::h5_type(); };
+
+inline auto &
+registry() {
+  // We do not attempt to support multiple H5close calls.
+  static auto & fin = util::finalizer::make(
+    [](void * p) { test<H5atclose>(util::finalizer::destroy, p); });
+  return fin;
+}
 } // namespace detail
 
 template<typename T>
@@ -257,6 +267,38 @@ get_datatype() {
     return datatype::bytes(sizeof(T));
   }
 }
+
+template<typename T, typename U>
+  requires(detail::has_h5_type<T> && detail::has_h5_type<U>)
+struct type_traits<std::pair<T, U>> {
+  using pair_type = std::pair<T, U>;
+
+  static hid_t h5_type() {
+    static const hid_t type = []() {
+      datatype & id = detail::registry().push(
+        datatype(test<H5Tcreate>(H5T_COMPOUND, sizeof(pair_type))));
+      test<H5Tinsert>(
+        id, "first", offsetof(pair_type, first), type_traits<T>::h5_type());
+      test<H5Tinsert>(
+        id, "second", offsetof(pair_type, second), type_traits<U>::h5_type());
+      return hid_t(id);
+    }();
+    return type;
+  }
+};
+
+template<typename T, std::size_t N>
+  requires(detail::has_h5_type<T>)
+struct type_traits<std::array<T, N>> {
+  static hid_t h5_type() {
+    static const hid_t type = []() {
+      hsize_t dim = N;
+      return hid_t(detail::registry().push(
+        datatype(test<H5Tarray_create2>(type_traits<T>::h5_type(), 1, &dim))));
+    }();
+    return type;
+  }
+};
 
 /// \}
 } // namespace io::hdf5

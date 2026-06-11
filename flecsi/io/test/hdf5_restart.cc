@@ -22,6 +22,10 @@ program_option<std::string> test_name("Test Options",
 
 inline const field<int, data::dense>::definition<topo::global> gfield;
 const field<int, data::single>::definition<topo::index> ifield;
+const field<std::pair<int, double>, data::single>::definition<topo::index>
+  pair_field;
+const field<std::array<double, 3>, data::single>::definition<topo::index>
+  array_field;
 
 struct user_topo : topo::specialization<topo::user, user_topo> {};
 const field<int>::definition<user_topo> ufield;
@@ -51,6 +55,20 @@ init_global(exec::cpu,
 void
 init_index(exec::cpu s, field<int, data::single>::accessor<wo> gv) noexcept {
   gv = s.launch().index;
+}
+
+void
+init_pair_field(exec::cpu s,
+  field<std::pair<int, double>, data::single>::accessor<wo> pf) noexcept {
+  int i = s.launch().index;
+  pf = {i * 10, i * 3.14};
+}
+
+void
+init_array_field(exec::cpu s,
+  field<std::array<double, 3>, data::single>::accessor<wo> af) noexcept {
+  int i = s.launch().index;
+  af = {i * 1.0, i * 2.0, i * 3.0};
 }
 
 void
@@ -171,6 +189,31 @@ int
 check_index(exec::cpu s, field<int, data::single>::accessor<ro> gv) noexcept {
   UNIT("TASK") {
     ASSERT_EQ(gv, s.launch().index);
+  };
+  return 0;
+}
+
+int
+check_pair_field(exec::cpu s,
+  field<std::pair<int, double>, data::single>::accessor<ro> pf) noexcept {
+  UNIT("TASK") {
+    int i = s.launch().index;
+    const auto & p = pf.get();
+    ASSERT_EQ(p.first, i * 10);
+    ASSERT_EQ(p.second, i * 3.14);
+  };
+  return 0;
+}
+
+int
+check_array_field(exec::cpu s,
+  field<std::array<double, 3>, data::single>::accessor<ro> af) noexcept {
+  UNIT("TASK") {
+    int i = s.launch().index;
+    const auto & arr = af.get();
+    ASSERT_EQ(arr[0], i * 1.0);
+    ASSERT_EQ(arr[1], i * 2.0);
+    ASSERT_EQ(arr[2], i * 3.0);
   };
   return 0;
 }
@@ -424,6 +467,8 @@ checkpoint_restart_driver(scheduler & s) {
 
       s.allocate(itopo, s.runtime().processes());
       s.execute<init_index>(exec::on, ifield(*itopo));
+      s.execute<init_pair_field>(exec::on, pair_field(*itopo));
+      s.execute<init_array_field>(exec::on, array_field(*itopo));
 
       // color-dependent sizes, so the coloring must be restored exactly
       topo::user_base::coloring uc(s.runtime().processes());
@@ -440,7 +485,7 @@ checkpoint_restart_driver(scheduler & s) {
 
     m.add(sim_data);
     m.add(gtopo).add(gfield);
-    m.add(itopo).add(ifield);
+    m.add(itopo).add(ifield).add(pair_field).add(array_field);
     m.add(utopo, "user").add(ufield);
     m.add(m1)
       .add(m_field_1)
@@ -464,6 +509,8 @@ checkpoint_restart_driver(scheduler & s) {
 
       EXPECT_EQ(s.test<check_global>(gfield(*gtopo)), 0);
       EXPECT_EQ(s.test<check_index>(exec::on, ifield(*itopo)), 0);
+      EXPECT_EQ(s.test<check_pair_field>(exec::on, pair_field(*itopo)), 0);
+      EXPECT_EQ(s.test<check_array_field>(exec::on, array_field(*itopo)), 0);
       EXPECT_EQ(s.test<check_user>(exec::on, ufield(*utopo)), 0);
       EXPECT_EQ(check_narray(s, m1), 0);
       EXPECT_EQ(check_unstructured(s, um), 0);
