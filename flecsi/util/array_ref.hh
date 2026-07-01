@@ -134,8 +134,6 @@ to_vector(span<T> s) {
 /// \cond core
 
 /// A non-owning std::inplace_vector from C++26.
-/// \warning The destructor does not destroy any elements; call \c clear first
-///   or call \c size to discover how many to destroy later.
 template<class T>
 struct vector_ref {
 private:
@@ -156,17 +154,17 @@ public:
 
   /// Wrap an array.  Elements past the size are taken to be out of lifetime.
   /// \param s underlying array
-  /// \param sz number of existing elements
-  constexpr vector_ref(span s = {}, size_type sz = 0) : s(s), e(begin() + sz) {}
+  /// \param sz number of existing elements, kept up to date
+  constexpr vector_ref(span s, size_type & sz) : s(s), elems(&sz) {}
 
-  constexpr void assign(size_type n, const value_type & v) {
+  constexpr void assign(size_type n, const value_type & v) const {
     reserve(n);
     clear();
     while(n--)
       append(v);
   }
   template<class I, class = std::enable_if_t<!std::is_integral_v<I>>>
-  constexpr void assign(I a, I b) {
+  constexpr void assign(I a, I b) const {
     clear();
     for(; a != b; ++a)
       append(*a);
@@ -198,7 +196,7 @@ public:
     return begin();
   }
   constexpr iterator end() const noexcept {
-    return e;
+    return begin() + size();
   }
   constexpr const_iterator cend() const noexcept {
     return end();
@@ -220,103 +218,101 @@ public:
   constexpr bool empty() const noexcept {
     return begin() == end();
   }
-  // FIXME: Spurious overflow for inordinately large containers
   constexpr size_type size() const noexcept {
-    return end() - begin();
+    return *elems;
   }
   constexpr size_type max_size() const noexcept {
     return capacity();
   }
-  constexpr void reserve(size_type n) {
+  constexpr void reserve(size_type n) const {
     if(n > capacity())
       throw std::length_error("vector_ref overfull");
   }
   constexpr size_type capacity() const noexcept {
     return s.size();
   }
-  constexpr void shrink_to_fit() noexcept {}
+  constexpr void shrink_to_fit() const noexcept {}
 
-  constexpr void clear() noexcept {
+  constexpr void clear() const noexcept {
     while(!empty())
       pop_back();
   }
 
-  constexpr iterator insert(const_iterator ci, const value_type & v) {
+  constexpr iterator insert(const_iterator ci, const value_type & v) const {
     return put(ci, v);
   }
-  constexpr iterator insert(const_iterator ci, value_type && v) {
+  constexpr iterator insert(const_iterator ci, value_type && v) const {
     return put(ci, std::move(v));
   }
-  iterator insert(const_iterator ci, size_type n, const value_type & v) {
+  iterator insert(const_iterator ci, size_type n, const value_type & v) const {
     reserve(size() + n);
     const iterator i = write(ci);
-    const size_type mv = e - i, nf = std::min(n, mv);
-    std::uninitialized_fill_n(e, n - nf, v); // fill the gap first
+    const size_type mv = end() - i, nf = std::min(n, mv);
+    std::uninitialized_fill_n(end(), n - nf, v); // fill the gap first
     slide(i, n);
     std::fill_n(i, nf, v);
     return i;
   }
   template<class I, class = std::enable_if_t<!std::is_integral_v<I>>>
-  iterator insert(const_iterator ci, I a, I b) {
+  iterator insert(const_iterator ci, I a, I b) const {
     const iterator i = write(ci);
     if constexpr(std::is_base_of_v<std::forward_iterator_tag,
                    typename std::iterator_traits<I>::iterator_category>) {
       const size_type n = std::distance(a, b);
       reserve(size() + n);
-      const auto mid = std::next(a, std::min<size_type>(e - i, n));
-      std::uninitialized_copy(mid, b, e); // fill the gap first
+      const auto mid = std::next(a, std::min<size_type>(end() - i, n));
+      std::uninitialized_copy(mid, b, end()); // fill the gap first
       slide(i, n);
       std::copy(a, mid, i);
     }
     else { // no size available
-      const iterator m = e;
+      const iterator m = end();
       for(; a != b; ++a)
         append(*a);
-      std::rotate(i, m, e);
+      std::rotate(i, m, end());
     }
     return i;
   }
-  constexpr void push_back(const value_type & v) {
+  constexpr void push_back(const value_type & v) const {
     append(v);
   }
-  constexpr void push_back(value_type && v) {
+  constexpr void push_back(value_type && v) const {
     append(std::move(v));
   }
-  constexpr void pop_back() {
-    (--e)->~value_type();
+  constexpr void pop_back() const {
+    s[--*elems].~value_type();
   }
 
-  constexpr void resize(size_type n) {
+  constexpr void resize(size_type n) const {
     reserve(n);
-    auto sz = size();
     struct cleanup {
-      vector_ref & v;
+      const vector_ref & v;
       size_type sz0;
       bool fail = true;
       ~cleanup() {
         if(fail)
           v.resize(sz0);
       }
-    } guard = {*this, sz};
+    } guard = {*this, size()};
 
-    for(; sz > n; --sz)
+    while(*elems > n)
       pop_back();
     // uninitialized_value_construct isn't constexpr until C++26:
-    for(; sz < n; ++sz, ++e)
-      new(e) value_type();
+    while(*elems < n)
+      append();
     guard.fail = false;
   }
 
 private:
-  template<class U>
-  constexpr void append(U && u) {
-    if(e == s.data() + s.size())
+  template<class... AA>
+  constexpr void append(AA &&... aa) const {
+    if(*elems == s.size())
       throw std::length_error("vector_ref full");
-    new(e) value_type(std::forward<U>(u));
-    ++e; // on success only
+    new(end()) value_type(std::forward<AA>(aa)...);
+    ++*elems; // on success only
   }
   template<class U>
-  constexpr iterator put(const_iterator ci, U && u) {
+  constexpr iterator put(const_iterator ci, U && u) const {
     const iterator i = write(ci);
     if(i == end())
       append(std::forward<U>(u));
@@ -328,25 +324,25 @@ private:
     return i;
   }
   // Move elements to make space for n elements starting from i.  [end(),i+n)
-  // must already have been populated for exception safety; end() is adjusted
+  // must already have been populated for exception safety; *elems is adjusted
   // here.  Note that std::uninitialized_move_n is not constexpr until C++26.
-  void slide(iterator i, size_type n) {
+  void slide(iterator i, size_type n) const {
     if(!n)
       return; // std::move_backward doesn't allow no-op usage
-    const size_type mv = e - i, nun = std::min(n, mv);
+    const size_type mv = end() - i, nun = std::min(n, mv);
     // Move some elements into the uninitialized space:
-    const iterator um = e - nun;
-    e += n - nun; // the caller already filled the gap
+    const iterator um = end() - nun;
+    *elems += n - nun; // the caller already filled the gap
     std::uninitialized_move_n(um, nun, um + n);
-    e += nun; // even in case of subsequent failure
-    std::move_backward(i, um, um + n); // never writes past the original e
+    *elems += nun; // even in case of subsequent failure
+    std::move_backward(i, um, um + n); // never writes past the original end()
   }
   constexpr static iterator write(const_iterator i) {
     return const_cast<iterator>(i);
   }
 
   span s;
-  iterator e; // past the last existing element
+  size_type * elems;
 };
 
 /// \endcond
