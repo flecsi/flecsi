@@ -138,6 +138,7 @@ template<class T>
 struct vector_ref {
 private:
   using span = std::span<T>;
+  using opt_ref = T *; // optional<T&> in C++26
 
 public:
   using value_type = typename span::value_type;
@@ -161,13 +162,21 @@ public:
     reserve(n);
     clear();
     while(n--)
-      append(v);
+      emplace_back(v);
   }
   template<class I, class = std::enable_if_t<!std::is_integral_v<I>>>
   constexpr void assign(I a, I b) const {
     clear();
     for(; a != b; ++a)
-      append(*a);
+      emplace_back(*a);
+  }
+  constexpr void assign(std::initializer_list<value_type> l) const {
+    assign(l.begin(), l.end());
+  }
+  template<class R>
+  constexpr void assign_range(R && r) const {
+    clear();
+    append_range(std::forward<R>(r));
   }
 
   constexpr reference at(size_type i) const {
@@ -226,7 +235,7 @@ public:
   }
   constexpr void reserve(size_type n) const {
     if(n > capacity())
-      throw std::length_error("vector_ref overfull");
+      throw std::bad_alloc();
   }
   constexpr size_type capacity() const noexcept {
     return s.size();
@@ -239,10 +248,10 @@ public:
   }
 
   constexpr iterator insert(const_iterator ci, const value_type & v) const {
-    return put(ci, v);
+    return emplace(ci, v);
   }
   constexpr iterator insert(const_iterator ci, value_type && v) const {
-    return put(ci, std::move(v));
+    return emplace(ci, std::move(v));
   }
   iterator insert(const_iterator ci, size_type n, const value_type & v) const {
     reserve(size() + n);
@@ -256,21 +265,96 @@ public:
   constexpr iterator insert(const_iterator ci, I a, I b) const {
     const iterator i = write(ci), m = end();
     for(; a != b; ++a)
-      append(*a);
+      emplace_back(*a);
     std::rotate(i, m, end());
     return i;
   }
-  constexpr void push_back(const value_type & v) const {
-    append(v);
+  constexpr void insert(const_iterator i,
+    std::initializer_list<value_type> l) const {
+    return insert(i, l.begin(), l.end());
   }
-  constexpr void push_back(value_type && v) const {
-    append(std::move(v));
+  template<class R>
+  constexpr void insert_range(const_iterator i, R && r) const {
+    const iterator m = end();
+    append_range(std::forward<R>(r));
+    std::rotate(write(i), m, end());
   }
+
+  constexpr iterator erase(const_iterator ci) const {
+    return erase(ci, ci + 1);
+  }
+  constexpr iterator erase(const_iterator ca, const_iterator cb) const {
+    const iterator a = write(ca);
+    if(ca != cb) // no self-std::move
+      std::destroy(std::move(write(cb), end(), a), end());
+    *elems -= cb - ca;
+    return a;
+  }
+
+  template<class... AA>
+  constexpr reference emplace_back(AA &&... aa) const {
+    if(auto p = try_emplace_back(std::forward<AA>(aa)...))
+      return *p;
+    throw std::bad_alloc();
+  }
+  template<class... AA>
+  constexpr opt_ref try_emplace_back(AA &&... aa) const {
+    return size() == capacity()
+             ? nullptr
+             : &unchecked_emplace_back(std::forward<AA>(aa)...);
+  }
+  template<class... AA>
+  constexpr reference unchecked_emplace_back(AA &&... aa) const {
+    auto & ret = *new(end()) value_type(std::forward<AA>(aa)...);
+    ++*elems; // on success only
+    return ret;
+  }
+  constexpr reference push_back(const value_type & v) const {
+    return emplace_back(v);
+  }
+  constexpr reference push_back(value_type && v) const {
+    return emplace_back(std::move(v));
+  }
+  constexpr opt_ref try_push_back(const value_type & v) const {
+    return try_emplace_back(v);
+  }
+  constexpr opt_ref try_push_back(value_type && v) const {
+    return try_emplace_back(std::move(v));
+  }
+  constexpr reference unchecked_push_back(const value_type & v) const {
+    return unchecked_emplace_back(v);
+  }
+  constexpr reference unchecked_push_back(value_type && v) const {
+    return unchecked_emplace_back(std::move(v));
+  }
+  template<class R>
+  constexpr void append_range(R && r) const {
+    for(auto && x : r)
+      emplace_back(std::forward<decltype(x)>(x));
+  }
+
   constexpr void pop_back() const {
     s[--*elems].~value_type();
   }
 
   constexpr void resize(size_type n) const {
+    resize_impl(n);
+  }
+  constexpr void resize(size_type n, const value_type & v) const {
+    resize_impl(n, v);
+  }
+
+  template<class U>
+  constexpr iterator emplace(const_iterator ci, U && u) const {
+    const iterator i = write(ci), m = end();
+    emplace_back(std::forward<U>(u));
+    std::rotate(i, m, end());
+    return i;
+  }
+
+private:
+  template<class... T1> // {} or {T}
+  constexpr void resize_impl(size_type n, const T1 &... t1) const {
     reserve(n);
     struct cleanup {
       const vector_ref & v;
@@ -282,28 +366,12 @@ public:
       }
     } guard = {*this, size()};
 
-    while(*elems > n)
-      pop_back();
+    if(n <= *elems)
+      erase(begin() + n, end());
     // uninitialized_value_construct isn't constexpr until C++26:
     while(*elems < n)
-      append();
+      emplace_back(t1...);
     guard.fail = false;
-  }
-
-private:
-  template<class... AA>
-  constexpr void append(AA &&... aa) const {
-    if(*elems == s.size())
-      throw std::length_error("vector_ref full");
-    new(end()) value_type(std::forward<AA>(aa)...);
-    ++*elems; // on success only
-  }
-  template<class U>
-  constexpr iterator put(const_iterator ci, U && u) const {
-    const iterator i = write(ci), m = end();
-    append(std::forward<U>(u));
-    std::rotate(i, m, end());
-    return i;
   }
   constexpr static iterator write(const_iterator i) {
     return const_cast<iterator>(i);
