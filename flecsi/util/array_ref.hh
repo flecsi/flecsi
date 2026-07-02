@@ -246,31 +246,18 @@ public:
   }
   iterator insert(const_iterator ci, size_type n, const value_type & v) const {
     reserve(size() + n);
-    const iterator i = write(ci);
-    const size_type mv = end() - i, nf = std::min(n, mv);
-    std::uninitialized_fill_n(end(), n - nf, v); // fill the gap first
-    slide(i, n);
-    std::fill_n(i, nf, v);
+    const iterator i = write(ci), m = end();
+    std::uninitialized_fill_n(end(), n, v); // NB: v might be an element
+    *elems += n;
+    std::rotate(i, m, end());
     return i;
   }
   template<class I, class = std::enable_if_t<!std::is_integral_v<I>>>
-  iterator insert(const_iterator ci, I a, I b) const {
-    const iterator i = write(ci);
-    if constexpr(std::is_base_of_v<std::forward_iterator_tag,
-                   typename std::iterator_traits<I>::iterator_category>) {
-      const size_type n = std::distance(a, b);
-      reserve(size() + n);
-      const auto mid = std::next(a, std::min<size_type>(end() - i, n));
-      std::uninitialized_copy(mid, b, end()); // fill the gap first
-      slide(i, n);
-      std::copy(a, mid, i);
-    }
-    else { // no size available
-      const iterator m = end();
-      for(; a != b; ++a)
-        append(*a);
-      std::rotate(i, m, end());
-    }
+  constexpr iterator insert(const_iterator ci, I a, I b) const {
+    const iterator i = write(ci), m = end();
+    for(; a != b; ++a)
+      append(*a);
+    std::rotate(i, m, end());
     return i;
   }
   constexpr void push_back(const value_type & v) const {
@@ -313,29 +300,10 @@ private:
   }
   template<class U>
   constexpr iterator put(const_iterator ci, U && u) const {
-    const iterator i = write(ci);
-    if(i == end())
-      append(std::forward<U>(u));
-    else {
-      reserve(size() + 1);
-      slide(i, 1);
-      *i = std::forward<U>(u);
-    }
+    const iterator i = write(ci), m = end();
+    append(std::forward<U>(u));
+    std::rotate(i, m, end());
     return i;
-  }
-  // Move elements to make space for n elements starting from i.  [end(),i+n)
-  // must already have been populated for exception safety; *elems is adjusted
-  // here.  Note that std::uninitialized_move_n is not constexpr until C++26.
-  void slide(iterator i, size_type n) const {
-    if(!n)
-      return; // std::move_backward doesn't allow no-op usage
-    const size_type mv = end() - i, nun = std::min(n, mv);
-    // Move some elements into the uninitialized space:
-    const iterator um = end() - nun;
-    *elems += n - nun; // the caller already filled the gap
-    std::uninitialized_move_n(um, nun, um + n);
-    *elems += nun; // even in case of subsequent failure
-    std::move_backward(i, um, um + n); // never writes past the original end()
   }
   constexpr static iterator write(const_iterator i) {
     return const_cast<iterator>(i);
