@@ -247,7 +247,7 @@ array_ref(scheduler &) {
 #endif
 
     {
-      std::size_t n = 0;
+      util::id n = 0;
       flecsi::util::vector_ref vr{std::span(plain_array, length), n}; // dynamic
       EXPECT_TRUE(vr.empty());
       EXPECT_EQ(vr.data(), plain_array);

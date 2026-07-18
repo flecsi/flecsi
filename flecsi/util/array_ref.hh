@@ -142,8 +142,9 @@ private:
 
 public:
   using value_type = typename span::value_type;
-  using size_type = typename span::size_type;
-  using difference_type = typename span::difference_type;
+  // std::inplace_vector uses std::size_t, but of course is meant to be small.
+  using size_type = util::id;
+  using difference_type = std::make_signed_t<util::id>;
   using reference = typename span::reference;
   using const_reference = typename span::const_reference;
   using pointer = typename span::pointer;
