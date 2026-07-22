@@ -20,6 +20,10 @@ Changes in v2.5.0
 
 Deprecated
 ^^^^^^^^^^
+* Data
+
+  * ``total`` and ``span`` in ``ragged`` accessors |mdash| use ``std::ranges::join_view``
+
 * Execution
 
   * ``execute`` and ``reduce`` |mdash| use ``scheduler`` versions, replacing execution-space attributes with parameters and `MPI tasks <api/user/group__execution.html#gga7b0ca5b879fe56b356b7c20a1f43bea4a2b3397ca2a09eef67a0b395232aadd4c>`_ with :ref:`strong`

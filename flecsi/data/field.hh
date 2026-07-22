@@ -386,6 +386,9 @@ struct field : data::detail::field_base<T, L> {
 namespace data {
 /// \addtogroup data
 /// \{
+struct ragged_row {
+  util::id start, size;
+};
 namespace detail {
 template<class T>
 struct field_base<T, dense> {
@@ -400,7 +403,7 @@ struct field_base<T, single> {
 template<class T>
 struct field_base<T, ragged> {
   using base_type = field<T, raw>;
-  using Offsets = field<util::id>;
+  using Offsets = field<ragged_row>;
 };
 template<class T>
 struct field_base<T, sparse> {

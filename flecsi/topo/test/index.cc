@@ -94,8 +94,8 @@ assign(exec::cpu s,
   const auto i = s.launch().index;
   flog(info) << "assign on " << i << std::endl;
   p = i;
-  static_assert(std::is_same_v<decltype(r.get_offsets().span()),
-    util::span<const util::id>>);
+  static_assert(std::is_const_v<
+    std::remove_reference_t<decltype(r.get_offsets().span().front())>>);
   r[0].back() = 1;
   ++sp[0](column + i);
 } // assign
@@ -148,10 +148,10 @@ check(exec::cpu es,
     const auto me = es.launch().index;
     flog(info) << "check on " << me << std::endl;
     ASSERT_EQ(p, me);
-    EXPECT_GE(r.get_base().span().size(), r.span().size() * 2);
     ASSERT_EQ(r.size(), 1u);
     const auto s = r[0];
     static_assert(std::is_same_v<decltype(s), const util::span<const int>>);
+    EXPECT_GE(r.get_base().span().size(), s.size() * 2);
     ASSERT_EQ(s.size(), me + 1);
     EXPECT_EQ(s.back(), 1);
     const auto sg = g[0];

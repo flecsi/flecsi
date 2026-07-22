@@ -277,29 +277,37 @@ struct ragged_accessor
     util::with_index_iterator<const ragged_accessor<T, P, OP>> {
   using base_type = typename ragged_accessor::accessor;
   using typename base_type::element_type;
-  using Offsets = accessor<dense, util::id, OP>;
+  using Offsets = typename field<T, ragged>::Offsets::template accessor1<OP>;
   using Offset = typename Offsets::value_type;
   using size_type = typename Offsets::size_type;
   using row = util::span<element_type>;
+  using vector = util::vector_ref<T>; // only for writable offsets
 
   /// Get the row at an index point.
   /// \return \c util::span
   KOKKOS_INLINE_FUNCTION row operator[](size_type i) const {
-    // Without an extra element, we must store one endpoint implicitly.
-    // Storing the end usefully ignores any overallocation.
-    return this->span().first(off(i)).subspan(i ? off(i - 1) : 0);
+    const auto [b, n] = off(i);
+    return get_base().span().subspan(b).first(n);
   }
   /// Return the number of rows.
   KOKKOS_INLINE_FUNCTION size_type size() const noexcept {
     return off.span().size();
   }
   /// Return the number of elements across all rows.
-  KOKKOS_INLINE_FUNCTION Offset total() const noexcept {
+  /// \deprecated Sum row sizes if needed: noncontiguous storage will not
+  ///   keep this value up to date.
+  [[deprecated("sum row sizes")]] KOKKOS_INLINE_FUNCTION util::id
+  total() const noexcept {
     const auto s = off.span();
-    return s.empty() ? 0 : s.back();
+    if(s.empty())
+      return 0;
+    const Offset & o = s.back();
+    return o.start + o.size;
   }
 
   /// Get the elements without any row structure.
+  /// \deprecated Use (the non-contiguous) \c std::ranges::join_view.
+  [[deprecated("use std::ranges::join_view")]]
   KOKKOS_INLINE_FUNCTION util::span<element_type> span() const {
     return get_base().span().first(total());
   }
@@ -349,10 +357,19 @@ struct ragged_accessor
     // These do nothing on the caller side:
     if constexpr(privilege_discard(OP)) {
       const auto s = off.span();
-      std::fill(s.begin(), s.end(), 0);
+      std::fill(s.begin(), s.end(), Offset());
     }
     else
-      detail::construct<P>([this] { return span(); }, std::forward<F>(f));
+      detail::construct<P>(
+        [this] { return std::views::join(*this); }, std::forward<F>(f));
+  }
+
+  vector vec(size_type i) const {
+    auto & [b, n] = off[i];
+    std::span<T> s = get_base().span();
+    if(i < off.span().size() - 1)
+      s = s.first(off[i + 1].start);
+    return {s.subspan(b), n};
   }
 
 private:
@@ -386,59 +403,24 @@ struct mutator<ragged, T, P>
   using size_type = typename base_type::size_type;
 
 private:
-  struct Overflow {
-    // We repack eagerly, so buffer is empty if del is non-zero:
-    size_type del;
-    std::vector<detail::Bool::maybe<T>> buffer;
-  };
-
+  using Overflow = std::vector<detail::Bool::maybe<T>>;
   using TaskBuffer = std::vector<Overflow>;
 
   using base_row = typename base_type::row;
   using span_iterator = typename base_row::iterator; // T*
   using buffer_iterator = typename std::vector<T>::iterator;
 
-  // Simple wrapper for basic access to a row and its overflow buffer.
-  // Additionally provides a public interface for certain vector-like operations
-  // on the span.
-  struct raw_row {
-    using size_type = mutator::size_type;
-
-    base_row span;
-    Overflow * overflow;
-
-    T & operator[](size_type i) const noexcept {
-      assert(i < size() && "index out of range");
-      if(i < span.size())
-        return span[i];
-      return overflow->buffer[i - span.size()];
-    }
-
-    size_type size() const noexcept {
-      return active_size() + overflow->buffer.size();
-    }
-
-    auto active_end() const noexcept {
-      return span.end() - overflow->del;
-    }
-
-    auto active_size() const noexcept {
-      return span.size() - overflow->del;
-    }
-
-  }; // struct raw_row
-
 public:
   /// A row handle.
   /// \warning Unlike for \c std::vector, there is no guarantee of contiguity
   ///   between memory locations.
-  struct row : util::with_index_iterator<const row>, private raw_row {
+  struct row : util::with_index_iterator<const row> {
     using value_type = T;
-    using typename raw_row::size_type;
+    using size_type = mutator::size_type;
     using difference_type = typename base_row::difference_type;
     using typename row::with_index_iterator::iterator;
 
-    row(const raw_row & r) : raw_row(r) {}
+    row(base_type::vector v, Overflow * o) : vec(v), overflow(o) {}
 
     /// \name std::vector operations
     /// \{
@@ -459,8 +441,13 @@ public:
       assign(ilist.begin(), ilist.end());
     }
 
-    using raw_row::operator[];
-
+    T & operator[](size_type i) const noexcept {
+      assert(i < size() && "index out of range");
+      const auto n = vec.size();
+      if(i < n)
+        return vec[i];
+      return (*overflow)[i - n];
+    }
     T & front() const noexcept {
       assert(size() > 0 && "cannot access the front of an empty row");
       return *this->begin();
@@ -471,32 +458,32 @@ public:
       return this->end()[-1];
     }
 
-    using raw_row::size;
-
+    size_type size() const noexcept {
+      return vec.size() + overflow->size();
+    }
     [[nodiscard]] bool empty() const noexcept {
       return this->size() == 0;
     }
 
     size_type max_size() const noexcept {
       // C++26's std::saturating_cast:
-      return std::clamp(overflow->buffer.max_size(),
-        {},
-        {std::numeric_limits<util::id>::max()});
+      return std::clamp(
+        overflow->max_size(), {}, {std::numeric_limits<util::id>::max()});
     }
 
     size_type capacity() const noexcept {
-      return span.size() + overflow->buffer.capacity();
+      return vec.capacity() + overflow->capacity();
     }
 
     void reserve(size_type n) const {
-      if(n > span.size()) {
-        overflow->buffer.reserve(n - span.size());
+      if(n > vec.capacity()) {
+        overflow->reserve(n - vec.capacity());
       }
     }
 
     void shrink_to_fit() const {
-      // The span is always "shrunk to fit"
-      overflow->buffer.shrink_to_fit();
+      vec.shrink_to_fit(); // no-op
+      overflow->shrink_to_fit();
     }
 
     void clear() const noexcept {
@@ -516,11 +503,11 @@ public:
       auto const middle = this->end();
       { // scope to unwind push_back calls if we fail partway through
         auto guard = get_exception_guard();
-        size_type const scount = std::min(count, overflow->del);
+        size_type const scount =
+          std::min<size_type>(count, vec.capacity() - vec.size());
         size_type const bcount = count - scount;
-        std::uninitialized_fill_n(active_end(), scount, value);
-        overflow->del -= scount;
-        overflow->buffer.insert(overflow->buffer.end(), bcount, value);
+        vec.insert(vec.end(), scount, value);
+        overflow->insert(overflow->end(), bcount, value);
         guard.reset = false;
       } // end of unwinding scope
       std::rotate(pos, middle, this->end());
@@ -533,10 +520,9 @@ public:
       auto const middle = this->end();
       { // scope to unwind push_back calls if we fail partway through
         auto guard = get_exception_guard();
-        for(; (first != last) && (overflow->del > 0); ++first) {
-          emplace_back_span(*first);
-        }
-        overflow->buffer.insert(overflow->buffer.end(), first, last);
+        for(; first != last && vec.size() < vec.capacity(); ++first)
+          vec.push_back(*first);
+        overflow->insert(overflow->end(), first, last);
         guard.reset = false;
       } // end of unwinding scope
       std::rotate(pos, middle, this->end());
@@ -564,26 +550,25 @@ public:
       assert(first <= last && "range reversed");
       assert(
         last.index() <= size() && "cannot erase beyond the end of the row");
-      if(first.index() >= span.size()) {
+      if(first.index() >= vec.capacity()) {
         // entirely in buffer
-        overflow->buffer.erase(buffer_iter(first), buffer_iter(last));
+        overflow->erase(buffer_iter(first), buffer_iter(last));
       }
       else if(first != last) { // first std::move would fail
-        bool const erase_buffer = (last.index() >= span.size());
+        bool const erase_buffer = last.index() >= vec.capacity();
         auto const sfirst = span_iter(first);
-        auto const slast = erase_buffer ? span.end() : span_iter(last);
+        auto const slast = erase_buffer ? vec.end() : span_iter(last);
         size_type const span_erase_count = slast - sfirst;
-        auto const new_end = active_end() - span_erase_count;
+        auto const new_end = vec.end() - span_erase_count;
         auto const transfer_first =
-          erase_buffer ? buffer_iter(last) : overflow->buffer.begin();
+          erase_buffer ? buffer_iter(last) : overflow->begin();
         size_type const transfer_count = std::min<size_type>(
-          span_erase_count, overflow->buffer.end() - transfer_first);
+          span_erase_count, overflow->end() - transfer_first);
         auto const transfer_last = transfer_first + transfer_count;
-        std::move(slast, active_end(), sfirst);
+        std::move(slast, vec.end(), sfirst);
         std::move(transfer_first, transfer_last, new_end);
-        std::destroy(new_end + transfer_count, active_end());
-        overflow->del += span_erase_count - transfer_count;
-        overflow->buffer.erase(overflow->buffer.begin(), transfer_last);
+        vec.erase(new_end + transfer_count, vec.end());
+        overflow->erase(overflow->begin(), transfer_last);
       }
       return first;
     }
@@ -598,14 +583,10 @@ public:
 
     template<class... AA>
     T & emplace_back(AA &&... aa) const {
-      if(overflow->del > 0) {
-        emplace_back_span(std::forward<AA>(aa)...);
-      }
-      else {
-        // case 2: append to buffer
-        overflow->buffer.emplace_back(std::forward<AA>(aa)...);
-      }
-      return back();
+      const auto f = [&](auto & x) -> T & {
+        return x.emplace_back(std::forward<AA>(aa)...);
+      };
+      return vec.size() < vec.capacity() ? f(vec) : f(*overflow);
     }
 
     void pop_back() const noexcept {
@@ -624,11 +605,6 @@ public:
     // No swap: it would swap the handles, not the contents
 
   private:
-    using raw_row::active_end;
-    using raw_row::active_size;
-    using raw_row::overflow;
-    using raw_row::span;
-
     // Allows us to unwind any appends if an exception occurs, without using
     // try/catch blocks (which aren't allowed on GPUs).
     struct exception_guard {
@@ -649,24 +625,17 @@ public:
     /// Translates a row::iterator to a span iterator.  Changes the type from
     /// row::iterator to the iterator type expected by the span.
     auto span_iter(iterator iter) const noexcept {
-      assert(iter.index() < span.size());
-      return span.begin() + iter.index();
+      assert(iter.index() < vec.capacity());
+      return vec.begin() + iter.index();
     }
 
     /// Translates a row::iterator to a buffer iterator.  Changes the type from
     /// row::iterator to the iterator type expected by the buffer, and shifts
-    /// by span.size() to account for the fact that some elements are in the
+    /// by vec.capacity() to account for the fact that some elements are in the
     /// span instead of the buffer.
     auto buffer_iter(iterator iter) const noexcept {
-      assert(iter.index() >= span.size());
-      return overflow->buffer.begin() + (iter.index() - span.size());
-    }
-
-    template<class... AA>
-    void emplace_back_span(AA &&... aa) const {
-      assert(overflow->del > 0 && "no space to add new elements");
-      new(&*active_end()) T(std::forward<AA>(aa)...);
-      --overflow->del;
+      assert(iter.index() >= vec.capacity());
+      return overflow->begin() + (iter.index() - vec.capacity());
     }
 
     // We know this is only ever called with no arguments or `T const &`
@@ -679,15 +648,19 @@ public:
       }
       else {
         auto guard = get_exception_guard();
-        std::size_t num_add = count - size();
-        for(; (overflow->del > 0) && (num_add > 0); --num_add) {
-          emplace_back_span(aa...);
-        }
-        overflow->buffer.resize(overflow->buffer.size() + num_add, aa...);
+        count -= size();
+        const size_type vadd =
+          std::min<size_type>(count, vec.capacity() - vec.size());
+        vec.resize(vec.size() + vadd, aa...);
+        overflow->resize(overflow->size() + count - vadd, aa...);
         guard.reset = false;
       }
     }
 
+  private:
+    // We repack eagerly, so *overflow is empty if vec has unused capacity.
+    base_type::vector vec;
+    Overflow * overflow;
   }; // struct row
 
   explicit mutator(const topo::resize::policy & p) : grow(p) {}
@@ -699,7 +672,7 @@ public:
 
   /// Get the row at an index point.
   row operator[](size_type i) const {
-    return raw_get(i);
+    return {acc.vec(i), &(*over)[i]};
   }
   /// Get the number of rows.
   size_type size() const noexcept {
@@ -743,27 +716,25 @@ private:
    */
   void commit() const {
     const auto all = acc.get_base().span(); // the raw layout as a span
+    auto & off = acc.get_offsets();
     const size_type num_rows = size();
     // Compute new endpoints
-    std::vector<size_type> new_endpoints;
+    std::vector<util::id> new_endpoints;
     new_endpoints.reserve(num_rows);
     {
       size_type end = 0;
       for(size_type irow{0}; irow < num_rows; ++irow) {
-        new_endpoints.push_back(end += raw_get(irow).size());
+        new_endpoints.push_back(end += (*this)[irow].size());
       }
       assert(end <= all.size() &&
              "Not enough storage to commit changes for ragged mutator.");
+      // Set new size for later resizing of backing storage
+      sz = grow(end, all.size());
     }
-    // Get old endpoints
-    auto & old_endpoints = acc.get_offsets();
     // I keep getting off-by-one errors due to the structure of the endpoints
     // arrays, so wrap them
     auto new_offsets = [&new_endpoints](size_type const irow) {
       return irow == 0 ? 0 : new_endpoints[irow - 1];
-    };
-    auto old_offsets = [&old_endpoints](size_type const irow) {
-      return irow == 0 ? 0 : old_endpoints[irow - 1];
     };
     // Define row shift operations
     auto shift_row = [&all](auto const old_offset,
@@ -792,15 +763,12 @@ private:
     // for the moment)
     for(size_type irow{0}; irow < num_rows; /*advancement handled below*/) {
       auto const new_offset = new_offsets(irow);
-      auto const old_offset = old_offsets(irow);
+      const auto old_offset = off[irow].start;
       if(new_offset == old_offset) { // This row stays put
         ++irow;
       }
       else if(new_offset < old_offset) { // This row shifts left
-        shift_row(old_offset,
-          raw_get(irow).active_size(),
-          new_offset,
-          std::true_type());
+        shift_row(old_offset, off[irow].size, new_offset, std::true_type());
         ++irow;
       }
       else { // This row begins a shift-right block
@@ -810,14 +778,12 @@ private:
         //    happen.
         size_type irow_end{irow};
         while((++irow_end < num_rows) &&
-              (new_offsets(irow_end) > old_offsets(irow_end)))
+              new_offsets(irow_end) > off[irow_end].start)
           ;
         // Shift
         for(size_type j{irow_end - 1}; j >= irow; --j) {
-          shift_row(old_offsets(j),
-            raw_get(j).active_size(),
-            new_offsets(j),
-            std::false_type());
+          const auto [b, n] = off[j];
+          shift_row(b, n, new_offsets(j), std::false_type());
         }
         // Advance to the next non-shift-right row
         irow = irow_end;
@@ -826,22 +792,15 @@ private:
     // Store buffers
     for(size_type irow{0}; irow < num_rows; ++irow) {
       auto & overflow = (*over)[irow];
-      std::uninitialized_move(overflow.buffer.begin(),
-        overflow.buffer.end(),
-        all.begin() + (new_offsets(irow + 1) - overflow.buffer.size()));
-      overflow.buffer.clear();
-      overflow.del = 0;
+      auto & [b, n] = off[irow];
+      std::uninitialized_move(overflow.begin(),
+        overflow.end(),
+        all.begin() + (new_endpoints[irow] - overflow.size()));
+      b = new_offsets(irow);
+      n += overflow.size();
+      overflow.clear();
     }
-    // Update endpoints
-    std::copy(
-      new_endpoints.begin(), new_endpoints.end(), old_endpoints.span().begin());
-    // Set new size for later resizing of backing storage
-    sz = grow(acc.total(), all.size());
   } // commit()
-
-  raw_row raw_get(size_type i) const {
-    return {get_base()[i], &(*over)[i]};
-  }
 
   base_type acc;
   topo::resize::Field::accessor<wo> sz;
