@@ -20,7 +20,9 @@ else:
 class Flecsi(Flecsi):
     version(flecsi_version, **flecsi_selector)
 
-    conflicts("+hdf5", when="backend=hpx") # contra public Spack package
+    # new required dependency
+    depends_on("hdf5+hl+mpi")
+    depends_on("legion+hdf5", when="backend=legion")
 
     # local development / CI changes (not intended for public Spack package)
     conflicts('^hpx networking=tcp', when='backend=hpx')

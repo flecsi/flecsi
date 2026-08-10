@@ -1,17 +1,23 @@
-macro(flecsi_enable_hdf5 target)
-  # CMake's FindHDF5 package ignores any path in CMAKE_PREFIX_PATH that
-  # doesn't contain the hdf5-config.cmake file in a certain location.
-  # Some of our HDF5 builds don't have this.  So we have to give CMake
-  # a little extra help...
-  if(NOT HDF5_ROOT)
-    find_path(HDF5_INCLUDE_DIR hdf5.h
-      HINTS ENV HDF5_ROOT
-      PATH_SUFFIXES include)
-    get_filename_component(HDF5_ROOT ${HDF5_INCLUDE_DIR} DIRECTORY)
+function(_flecsi_check_hdf5_parallel)
+  # Work around HDF5 2.x / older FindHDF5 compatibility.
+  if(DEFINED HDF5_IS_PARALLEL)
+      set(_hdf5_parallel "${HDF5_IS_PARALLEL}")
+  elseif(DEFINED HDF5_PROVIDES_PARALLEL)
+      set(_hdf5_parallel "${HDF5_PROVIDES_PARALLEL}")
+  elseif(DEFINED HDF5_ENABLE_PARALLEL)
+      set(_hdf5_parallel "${HDF5_ENABLE_PARALLEL}")
+  else()
+      set(_hdf5_parallel FALSE)
   endif()
 
-  find_package(HDF5 REQUIRED)
+  if(NOT _hdf5_parallel)
+      message(FATAL_ERROR "A parallel HDF5 installation is required")
+  endif()
+endfunction()
 
-  target_include_directories(${target} SYSTEM PUBLIC ${HDF5_INCLUDE_DIRS})
-  target_link_libraries(${target} PUBLIC ${HDF5_LIBRARIES})
+macro(flecsi_enable_hdf5 target)
+  set(HDF5_PREFER_PARALLEL TRUE)
+  find_package(HDF5 REQUIRED COMPONENTS C)
+  _flecsi_check_hdf5_parallel()
+  target_link_libraries(${target} PUBLIC HDF5::HDF5)
 endmacro()

@@ -18,6 +18,12 @@ Release Notes
 Changes in v2.5.0
 +++++++++++++++++
 
+Possible incompatibilities
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+* Build
+
+  * ``ENABLE_HDF5`` is ignored (HDF5 is a required build dependency).
+
 Deprecated
 ^^^^^^^^^^
 * Runtime

@@ -9,10 +9,6 @@
 #include <ostream>
 #include <string>
 
-#if !defined(H5_HAVE_PARALLEL)
-#error H5_HAVE_PARALLEL not defined! This file depends on parallel HDF5!
-#endif
-
 #include "flecsi/data/mpi/policy.hh"
 #include "flecsi/io/hdf5.hh"
 #include "flecsi/run/context.hh"

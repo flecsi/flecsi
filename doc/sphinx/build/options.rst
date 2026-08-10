@@ -133,10 +133,6 @@ Miscellaneous options
   to produce graphical visualizations of a FleCSI program's control
   points and actions.
 
-* **ENABLE_HDF5 [default: OFF]** |br|
-  If enabled, support the use of `HDF5 <https://www.hdfgroup.org/>`_
-  for checkpointing program state.
-
 * **CALIPER_DETAIL [default: none]** |br|
   A choice from ``none``, ``low``, ``medium``, and ``high`` to control which Caliper annotations are active.
   With ``none``, Caliper is not a dependency.

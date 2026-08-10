@@ -7,11 +7,9 @@
 #define FLECSI_IO_HDF5_HH
 
 #include <hdf5.h>
+#include <mpi.h>
 #include <stdexcept>
 #include <string>
-#ifdef H5_HAVE_PARALLEL
-#include <mpi.h>
-#endif
 
 #include "flecsi/flog.hh"
 #include "flecsi/util/demangle.hh"
@@ -95,14 +93,12 @@ namespace detail {
 struct file : unique<H5Fclose> {
   file() = default;
   file(const char * f, bool create) : file(f, create, H5P_DEFAULT) {}
-#ifdef H5_HAVE_PARALLEL
   file(const char * f, MPI_Comm comm, bool create)
     : file(f, create, [&] {
         plist ret(H5P_FILE_ACCESS);
         H5Pset_fapl_mpio(ret, comm, MPI_INFO_NULL);
         return ret;
       }()) {}
-#endif
 
 private:
   file(const char * f, bool create, hid_t pl)
@@ -182,14 +178,12 @@ struct file {
     return {{file_name.c_str(), false}};
   }
 
-#ifdef H5_HAVE_PARALLEL
   static file pcreate(const std::string & file_name, MPI_Comm comm) {
     return {{file_name.c_str(), comm, true}};
   }
   static file popen(const std::string & file_name, MPI_Comm comm) {
     return {{file_name.c_str(), comm, false}};
   }
-#endif
 
   /// Must not be called repeatedly.
   void close() {
