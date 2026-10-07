@@ -690,7 +690,7 @@ struct on_t : data::convert_tag {};
 inline constexpr on_t on;
 
 /// \cond core
-/// A simple version of C++20's \c bind_front.
+/// A simple version of \c std::bind_front.
 /// \endcond
 template<auto & F, class... AA>
 struct partial : std::tuple<AA...> {
