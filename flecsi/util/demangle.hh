@@ -74,7 +74,7 @@ type(const std::type_info & type_info) {
 template<auto & S>
 struct Symbol {};
 /// Return the name of the template argument.
-/// \tparam a reference to a function or variable
+/// \tparam S function or variable
 /// \return demangled name
 template<auto & S>
 std::string
