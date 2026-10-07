@@ -99,6 +99,7 @@ New features
 
   * ``util::stride_view`` emulates the C++23 feature.
   * ``util::iota_view`` is a **deprecated** approximation of ``std::ranges::iota_view``, provided for compatibility.
+  * ``util::indices``, from C++26, creates an ``iota_view`` up to a limit.
 
 * Logging
 

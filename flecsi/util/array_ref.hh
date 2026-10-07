@@ -642,11 +642,14 @@ private:
   iterator b, e;
 };
 
-// From C++26.
+/// An approximation of \c std::ranges::views::indices from C++26.
+/// \param n size of the sequence
+/// \return either \c std::ranges::iota_view or \c util::iota_view
 template<class T>
 auto
 indices(T t) {
-  return std::views::iota(T(0), t);
+  // GCC < 16 provides output iterators for std::ranges::iota_view:
+  return iota_view(T(0), t);
 }
 
 /// \cond core

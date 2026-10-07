@@ -551,7 +551,7 @@ struct make_range {
   // maybe_unused needed due to unused-but-set-error with GCC 9.4
   static decltype(auto) get(R && r, [[maybe_unused]] int n) {
     if constexpr(std::is_invocable_v<R, int>)
-      return util::transform_view(util::iota_view(0, n), std::forward<R>(r));
+      return util::transform_view(util::indices(n), std::forward<R>(r));
     else
       return std::forward<R>(r);
   }

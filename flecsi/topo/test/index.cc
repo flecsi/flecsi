@@ -132,7 +132,7 @@ int
 ragged_xfer(intN::accessor<ro> v,
   intN::mutator<rw> g,
   buffers::Transfer mv) noexcept {
-  buffers::ragged::read(g, mv[1], util::iota_view(0, 1));
+  buffers::ragged::read(g, mv[1], util::indices(1));
   bool sent = false;
   (void)buffers::ragged{mv[0]}(v, 0, sent);
   return sent;

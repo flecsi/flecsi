@@ -361,7 +361,7 @@ inline const Legion::ProjectionID projection::id = [] {
 struct borrow : borrow_base {
   borrow(Claims c) : sz(c.size()) {
     // Avoid storing identity sequences:
-    if(!std::equal(c.begin(), c.end(), util::iota_view({}, sz).begin()))
+    if(!std::equal(c.begin(), c.end(), util::indices(sz).begin()))
       c.swap(this->c);
   }
 

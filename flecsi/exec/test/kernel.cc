@@ -59,10 +59,10 @@ reduce_vec(accelerator s, intN::accessor<ro> a) noexcept {
       up(i);
     };
     EXPECT_EQ(res, 3 * a.get().size());
-    EXPECT_EQ((s.executor().reduceall(
-                 i, up, util::iota_view(0, 4), exec::fold::sum, I) {
-      up({i});
-    }).i,
+    EXPECT_EQ(
+      (s.executor().reduceall(i, up, util::indices(4), exec::fold::sum, I) {
+        up({i});
+      }).i,
       6);
   };
 }

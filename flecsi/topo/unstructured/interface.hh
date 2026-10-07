@@ -335,8 +335,7 @@ protected:
 
   template<index_space S>
   KOKKOS_INLINE_FUNCTION auto entities() const {
-    return make_ids<S>(
-      util::iota_view<util::id>(0, size_.template get<S>()->get()));
+    return make_ids<S>(util::indices(size_.template get<S>()->get()));
   }
 
   /*!

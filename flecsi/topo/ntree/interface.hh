@@ -1263,8 +1263,7 @@ public:
   template<ptype_t PT = ptype_t::exclusive>
   KOKKOS_INLINE_FUNCTION auto entities() const {
     if constexpr(PT == ptype_t::exclusive) {
-      return make_ids<index_space::entities>(
-        util::iota_view<util::id>(0, mf->local.ents));
+      return make_ids<index_space::entities>(util::indices(mf->local.ents));
     }
     else if constexpr(PT == ptype_t::ghost) {
       // Ghosts starts from local to end
@@ -1274,7 +1273,7 @@ public:
     else {
       // Iterate on all
       return make_ids<index_space::entities>(
-        util::iota_view<util::id>(0, e_keys.span().size()));
+        util::indices(e_keys.span().size()));
     }
   }
 
@@ -1325,8 +1324,7 @@ public:
   template<ptype_t PT = ptype_t::exclusive>
   auto nodes() const {
     if constexpr(PT == ptype_t::exclusive)
-      return make_ids<index_space::nodes>(
-        util::iota_view<util::id>(0, mf->local.nodes));
+      return make_ids<index_space::nodes>(util::indices(mf->local.nodes));
     else if constexpr(PT == ptype_t::ghost)
       // Ghosts starts from local to end
       return make_ids<index_space::entities>(util::iota_view<util::id>(
@@ -1334,7 +1332,7 @@ public:
     else
       // Iterate on all
       return make_ids<index_space::entities>(
-        util::iota_view<util::id>(0, mf->local.nodes + mf->top_tree));
+        util::indices(mf->local.nodes + mf->top_tree));
   }
 
   /// Get nodes belonging to a node.
