@@ -48,6 +48,10 @@ Deprecated
 
   * ``flog::add_output_stream(std::string const&, std::ostream&, bool)`` |mdash| use ``flog::add_output_stream(std::ostream&, bool)``
 
+* Utilities
+
+  * ``util::iota_view`` |mdash| use ``std::ranges::iota_view``
+
 New features
 ^^^^^^^^^^^^
 * Runtime
@@ -94,6 +98,7 @@ New features
 * Utilities
 
   * ``util::stride_view`` emulates the C++23 feature.
+  * ``util::iota_view`` is a **deprecated** approximation of ``std::ranges::iota_view``, provided for compatibility.
 
 * Logging
 

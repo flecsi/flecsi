@@ -509,10 +509,9 @@ mdspan(T *, std::array<U, D>) -> mdspan<T, D>;
 /// \addtogroup ranges
 /// \{
 
-/// \cond core
-
 /// A very simple emulation of std::ranges::iota_view from C++20.
 /// \gpu.
+/// \deprecated Use the standard-library version.
 template<class I>
 struct iota_view {
   static_assert(!std::is_const_v<I>, "integer type must not be qualified");
@@ -649,6 +648,8 @@ auto
 indices(T t) {
   return std::views::iota(T(0), t);
 }
+
+/// \cond core
 
 // A generic iterator implementation in terms of subscripting.
 template<class C>
