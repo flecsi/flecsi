@@ -43,6 +43,8 @@ Deprecated
 
   * ``mpi_coloring`` |mdash| construct ``coloring`` objects directly, possibly with :ref:`strong` to access non-field data
   * ``resize::policy`` and ``with_size::growth`` |mdash| use ``repartition::resize_with`` (which works with ``reserve`` for ragged/sparse mutators)
+  * Using ``access::entities`` (in ``unstructured``) or ``access::axis`` (in ``narray``) without arguments on the host for a GPU task |mdash| pass an execution space
+  * ``access::policy_meta`` (in ``narray``) |mdash| use ``access::policy`` and possibly ``executor_base::copy``
 
 * Logging
 
@@ -88,11 +90,14 @@ New features
 
 * Topologies
 
+  * ``access::entities`` (in ``unstructured``) and ``access::axis`` (in ``narray``) accept an execution space for use in GPU tasks.
+  * ``access::policy`` (in ``narray``) provides access to specialization data without implicitly copying from the device.
   * ``topo::repartition::resize_with`` applies sizes chosen by a callable.
   * ``topo::resize::Reference`` is the type of field references for the sizes field.
     
 * On-node parallelism
 
+  * ``executor_base::copy`` reads a value from a memory space to be used on the host.
   * ``executor_base::kokkos`` returns the Kokkos execution space object used for launching kernels.
 
 * Utilities

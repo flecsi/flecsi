@@ -15,7 +15,7 @@ poisson::task::red(exec::accelerator s,
   const auto factor = 1.0 / (2 * (dx_over_dy + dy_over_dx));
 
   // clang-format off
-  s.executor().named("red").forall(j, m->vertices<mesh::y_axis>()) {
+  s.executor().named("red").forall(j, m->vertices<mesh::y_axis>(s)) {
     for(auto i : m->red<mesh::x_axis>(j)) {
       u[j][i] = factor *
                 (dxdy * f[j][i] +
@@ -39,7 +39,7 @@ poisson::task::black(exec::accelerator s,
   const auto factor = 1.0 / (2 * (dx_over_dy + dy_over_dx));
 
   // clang-format off
-  s.executor().named("black").forall(j, m->vertices<mesh::y_axis>()) {
+  s.executor().named("black").forall(j, m->vertices<mesh::y_axis>(s)) {
     for(auto i: m->black<mesh::x_axis>(j)) {
       u[j][i] = factor *
                 (dxdy * f[j][i] +

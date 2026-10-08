@@ -624,15 +624,28 @@ private:
 protected:
   /// Get the specialization's metadata.
   /// \host.
+  /// \deprecated Use \c policy.
+  [[deprecated("use policy and possibly executor_base::copy")]]
   KOKKOS_INLINE_FUNCTION auto & policy_meta() const {
     return meta_->policy;
   }
+  /// Get a handle for the specialization's metadata.
+  /// \return refers to a \c Policy::meta_data in the task's memory space
+  KOKKOS_INLINE_FUNCTION std::indirectly_readable auto policy() const {
+    return &meta_.data()->policy;
+  }
 
   /// Get axis information.
-  /// \host.
+  /// \host (\b deprecated: pass an execution space for host access).
   template<index_space S, Axis A>
   KOKKOS_INLINE_FUNCTION axis_info axis() const {
     return get_axis<S, A>();
+  }
+  /// Get axis information on the host.
+  template<index_space S, Axis A>
+  axis_info axis(exec::space_parameter auto s) const {
+    return s.executor().copy(
+      &meta_.data()->index.template get<S>().axcol.template get<A>());
   }
 
   /*!

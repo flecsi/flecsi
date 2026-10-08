@@ -162,7 +162,8 @@ struct accessor<single, DATA_TYPE, PRIVILEGES> : send_tag {
       get_base(), [](const auto & r) { return r.template cast<dense>(); });
   }
 
-  element_type * data() const { // can be null in a multi object
+  // can be null in a multi object:
+  KOKKOS_INLINE_FUNCTION element_type * data() const {
     return get_base().get_base().span().data();
   }
 
@@ -1572,6 +1573,10 @@ struct scalar_access : send_tag {
     }
   }
 
+  KOKKOS_INLINE_FUNCTION const value_type * data() const {
+    return device;
+  }
+
   KOKKOS_INLINE_FUNCTION const value_type * operator->() const {
     return &**this;
   }
@@ -1587,9 +1592,9 @@ struct scalar_access : send_tag {
   }
 
   void bind(auto s) { // from the exec machinery
-    using E = decltype(s.executor().kokkos());
     if constexpr(Kokkos::SpaceAccessibility<Kokkos::HostSpace,
-                   typename E::memory_space>::accessible) {
+                   typename decltype(s.executor()
+                       .kokkos())::memory_space>::accessible) {
       // For host-accessible spaces (Serial/OpenMP), copy immediately to avoid
       // racing on the mutable value member inside OpenMP parallel regions
       value = *device;
@@ -1597,20 +1602,16 @@ struct scalar_access : send_tag {
     else {
       // For device-only spaces, defer copy until first access to avoid
       // unnecessary deep_copy operations
-      copier = copy<E>;
+      copier = copy<decltype(s)>;
     }
   }
 
 private:
   // This class might be replaced before we support multiple instances of a
   // Kokkos execution-space type; for simplicity, support only the default.
-  template<class E>
+  template<class S>
   static void copy(const scalar_access & s) {
-    E space;
-    Kokkos::deep_copy(space,
-      Kokkos::View<T *, Kokkos::HostSpace>{&s.value, 1},
-      Kokkos::View<const T *, typename E::memory_space>(s.device, 1));
-    space.fence();
+    s.value = S().executor().copy(s.device);
   }
 
   const T * device = nullptr;
@@ -1623,7 +1624,7 @@ private:
 
 /// Metadata provided with this type is made available on the host if
 /// read-only even if fields are stored on a device.  Use `*sa` or `sa->` to
-/// access it.
+/// access it and `sa.data()` to get the raw pointer.
 /// \tparam P produces an ordinary accessor if writable
 template<class T, privilege P>
 using scalar_access = std::conditional_t<P == ro,

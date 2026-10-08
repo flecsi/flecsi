@@ -23,7 +23,7 @@ poisson::task::eggcarton(exec::accelerator es,
 
   flog(info) << "dxdy: " << m.dxdy() << std::endl;
 
-  es.executor().forall(j, (m->axis<mesh::y_axis>().layout.logical())) {
+  es.executor().forall(j, (m->axis<mesh::y_axis>(es).layout.logical())) {
     const double y = m.value<mesh::y_axis>(j);
     for(auto i : m->axis<mesh::x_axis>().layout.logical()) {
       const double x = m.value<mesh::x_axis>(i);

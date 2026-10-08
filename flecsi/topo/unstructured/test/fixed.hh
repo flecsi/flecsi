@@ -61,6 +61,9 @@ struct fixed_mesh
     auto cells() const {
       return B::template entities<index_space::cells>();
     }
+    auto cells(auto s) const {
+      return B::template entities<index_space::cells>(s);
+    }
 
     template<typename B::entity_list L>
     auto cells() const {
@@ -74,6 +77,9 @@ struct fixed_mesh
 
     auto vertices() const {
       return B::template entities<index_space::vertices>();
+    }
+    auto vertices(auto s) const {
+      return B::template entities<index_space::vertices>(s);
     }
 
     template<typename B::entity_list L>

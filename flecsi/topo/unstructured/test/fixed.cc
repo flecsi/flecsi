@@ -21,7 +21,7 @@ update_pressure(exec::accelerator s,
   fixed_mesh::accessor<ro, ro, ro> m,
   field<int>::accessor<rw, rw, rw> p) noexcept {
   int clr = s.launch().index;
-  s.executor().forall(c, m.cells()) {
+  s.executor().forall(c, m.cells(s)) {
     p[c] = clr;
   };
 }
@@ -54,7 +54,7 @@ update_density(exec::accelerator s,
   fixed_mesh::accessor<ro, ro, ro> m,
   field<double>::accessor<rw, rw, rw> d) noexcept {
   auto clr = s.launch().index;
-  s.executor().forall(v, m.vertices()) {
+  s.executor().forall(v, m.vertices(s)) {
     d[v] = clr;
   };
 }

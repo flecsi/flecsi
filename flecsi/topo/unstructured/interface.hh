@@ -328,7 +328,7 @@ protected:
 
   /*!
     Return an index space as a range.
-    \host.
+    \host (\b deprecated: pass an execution space for host access).
 
     \return range of \c id\<S\> values
    */
@@ -336,6 +336,13 @@ protected:
   template<index_space S>
   KOKKOS_INLINE_FUNCTION auto entities() const {
     return make_ids<S>(util::indices(size_.template get<S>()->get()));
+  }
+  /// Get an index space as a range on the host.
+  /// \return range of \c id\<S\> values
+  template<index_space S>
+  auto entities(exec::space_parameter auto s) const {
+    return make_ids<S>(
+      util::indices(s.executor().copy(size_.template get<S>().data()).get()));
   }
 
   /*!

@@ -302,7 +302,7 @@ index_driver(scheduler & s) {
     alloc(vfrac);
     ghost.get_elements().resize_with([&](topo::resize::FieldReference sz) {
       s.execute<*[](topo::resize::Field::accessor<wo> a, util::id n) noexcept {
-        a = n;
+        a->set(n);
       }>(sz, np + 1);
     });
     {
