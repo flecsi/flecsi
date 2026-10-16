@@ -8,7 +8,7 @@
 #include "flecsi/data/field.hh"
 #include "flecsi/data/topology_accessor.hh"
 #include "flecsi/exec/fold.hh"
-#include "flecsi/exec/fwd.hh"
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/runtime.hh"
 #include "flecsi/topo/index.hh"
 #include "flecsi/util/annotation.hh"

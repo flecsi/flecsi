@@ -53,6 +53,7 @@ New features
   * ``exec::point_mutex`` serializes per-point-task access to non-field resources.
   * ``scheduler::wait`` finishes all launched tasks.
   * ``future_kind`` is an alias for the type of the second ``future`` template parameter.
+  * ``scheduler::predicated`` returns a scheduler variant whose task launches execute only if a ``future<bool>`` predicate is true.
 
 * Topologies
 

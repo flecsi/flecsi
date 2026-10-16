@@ -178,9 +178,19 @@ task_wrapper(const Legion::Task * task,
     return call(*static_cast<parameters<Params> *>(c.sync_params));
   }
   else
-    return call(c.params.execute(run::get1<run::task_idx>(*task))
+    return call(c.params.execute(run::index(*task))
         .get<parameters<
           typename L::protocol::template param_storage_t<Params>>>());
+}
+
+// Special task that consumes parameters without checking type
+// Used for nop predicated tasks
+inline void
+nop_task(const Legion::Task * task,
+  const std::vector<Legion::PhysicalRegion> &,
+  Legion::Context,
+  Legion::Runtime *) noexcept {
+  run::context::instance().params.execute(run::index(*task));
 }
 
 /// \}

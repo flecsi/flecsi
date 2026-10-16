@@ -5,7 +5,7 @@
 #define FLECSI_RUN_CONTROL_HH
 
 #include "flecsi/config.hh"
-#include "flecsi/exec/fwd.hh"
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/flog.hh"
 #include "flecsi/run/init.hh"
 #include "flecsi/run/types.hh"

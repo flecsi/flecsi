@@ -10,6 +10,7 @@
 #include "flecsi/exec/hpx/fold.hh"
 #include "flecsi/exec/launch.hh"
 #include "flecsi/exec/params.hh"
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/exec/tracer.hh"
 #include "flecsi/flog.hh"
 
@@ -34,9 +35,14 @@ struct reset_guard { // Clang 17.0.6 warns about this as a local class
 
 template<auto & F, class Reduction, TaskAttributes Attributes, typename... Args>
 auto
-reduce_internal(Args &&... args) {
+scheduler_predicated::launch(Args &&... args) {
   using launch = exec::launch<F, Attributes>;
   using R = typename launch::Return;
+
+  // The predicate future gating execution (invalid == always run).
+  ::hpx::shared_future<bool> pred;
+  if(fut.valid())
+    pred = fut.backend();
 
   // replace arguments in args, for example, field_reference -> accessor.
   auto params = launch::params(std::forward<Args>(args)...);
@@ -85,7 +91,7 @@ reduce_internal(Args &&... args) {
         ? launch_type_t::index
         : launch_type_t::single>>(std::move(bound_params)
         .template delay_execution<R>(
-          util::symbol<F>(), std::move(apply_delayed_prolog)));
+          util::symbol<F>(), std::move(apply_delayed_prolog), pred));
     bound_params.set_future(ret.depend());
     if(launch::sync)
       ret.wait();
@@ -140,7 +146,7 @@ reduce_internal(Args &&... args) {
     else
       return delay(delayed_apply);
   }
-}
+} // scheduler_predicated::launch
 
 } // namespace exec
 

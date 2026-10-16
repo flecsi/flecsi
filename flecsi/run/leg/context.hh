@@ -23,11 +23,10 @@ namespace run {
 /// \ingroup runtime
 /// \{
 
-template<class T>
-auto
-get1(const Legion::Task & t) {
+inline auto
+index(const Legion::Task & t) {
   const auto p = static_cast<const std::byte *>(t.args);
-  return util::serial::get1<T>(p, p + t.arglen);
+  return util::serial::get1<run::task_idx>(p, p + t.arglen);
 }
 
 namespace mapper {
@@ -60,7 +59,7 @@ class param_locker {
     Color ref;
     util::any params; // empty if this process is behind
     std::shared_ptr<util::mpi::group> group;
-    std::atomic<int> phases = 2; // mapping and execution
+    bool mapped = false, executed = false;
   };
 
   using Map = std::map<task_idx, task>;
@@ -81,10 +80,12 @@ class param_locker {
   // To preserve task entries until any potential group arguments have been
   // used. Able to be called in both locked and unlocked contexts.
   template<bool Locked>
-  void phase_done(Map::iterator it) {
-    if(--it->second.phases == 0) {
-      (Locked ? void() : void(lease())), tasks.erase(it);
-    }
+  void phase_done(Map::iterator it, bool task::* phase) {
+    const auto lk = Locked ? std::unique_lock<std::mutex>() : lease();
+    auto & t = it->second;
+    t.*phase = true;
+    if(t.mapped && t.executed)
+      tasks.erase(it);
   }
 
   struct guard {
@@ -113,7 +114,7 @@ class param_locker {
     using guard::guard;
     map_guard(map_guard &&) = delete;
     ~map_guard() {
-      lk.phase_done<false>(it);
+      lk.phase_done<false>(it, &task::mapped);
     }
 
     const std::shared_ptr<util::mpi::group> & get_group() const {
@@ -148,7 +149,7 @@ public:
            if(!nu) {
              auto & r = it->second.ref;
              if(!r) {
-               phase_done<true>(it);
+               phase_done<true>(it, &task::executed);
              }
              else {
                it->second.params = std::move(a);

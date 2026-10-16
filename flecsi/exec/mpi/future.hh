@@ -50,6 +50,10 @@ struct future<R> : detail::future_base {
       std::make_shared<util::mpi::future<R>>(std::forward<PP>(pp)...));
   }
 
+  bool valid() const {
+    return static_cast<bool>(fut);
+  }
+
 private:
   using pointer = std::shared_ptr<util::mpi::future<R>>;
 

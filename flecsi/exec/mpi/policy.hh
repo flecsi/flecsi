@@ -8,6 +8,7 @@
 #include "flecsi/exec/launch.hh"
 #include "flecsi/exec/mpi/fold.hh"
 #include "flecsi/exec/params.hh"
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/exec/tracer.hh"
 #include "flecsi/flog.hh"
 #include "flecsi/util/function_traits.hh"
@@ -26,7 +27,7 @@ namespace exec {
 /// \{
 template<auto & F, class Reduction, TaskAttributes Attributes, typename... Args>
 auto
-reduce_internal(Args &&... args) {
+scheduler_predicated::launch(Args &&... args) {
   using util::mpi::test;
   using launch = exec::launch<F, Attributes>;
   using R = typename launch::Return;
@@ -42,7 +43,11 @@ reduce_internal(Args &&... args) {
   run::context_t::depth_guard rg;
   run::task_local_base::guard tlg;
 
-  const auto task = [&params] { return launch::call(std::move(params)); };
+  const bool go = !fut.valid() || fut.get();
+
+  const auto task = [&params, go]() -> R {
+    return go ? launch::call(std::move(params)) : R();
+  };
   auto ret = [&] {
     if constexpr(std::is_same_v<decltype(ds.get()), std::monostate>) {
       const bool root = !flecsi::run::context::instance().process();
@@ -76,17 +81,18 @@ reduce_internal(Args &&... args) {
         // A real reduce operation: every process needs to be able to access the
         // same result through future<R>::get().
         // 1. Call the F, get the local return value
-        auto ret = future<R>::make(task, true);
+        auto ret = future<R>::make(task, go);
 
         // 2. Reduce the local return values with the Reduction (using its
         // corresponding MPI_Op created by register_reduction<>()).
-        test(MPI_Iallreduce(MPI_IN_PLACE,
-          ret->data(),
-          1,
-          flecsi::util::mpi::type<R>(),
-          fold::wrap<Reduction, R>::op(),
-          MPI_COMM_WORLD,
-          ret->request()));
+        if(go)
+          test(MPI_Iallreduce(MPI_IN_PLACE,
+            ret->data(),
+            1,
+            flecsi::util::mpi::type<R>(),
+            fold::wrap<Reduction, R>::op(),
+            MPI_COMM_WORLD,
+            ret->request()));
 
         return ret;
       }
@@ -101,7 +107,7 @@ reduce_internal(Args &&... args) {
   }();
   pro.set_future(ret.depend()); // just to get the type right
   return ret;
-}
+} // scheduler_predicated::launch
 
 /// \}
 } // namespace exec

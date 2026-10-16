@@ -25,6 +25,10 @@ struct future<Return> : data::bind_tag {
       return legion_future_.get_result<Return>(silence_warnings);
   } // get
 
+  bool valid() const {
+    return legion_future_.exists();
+  }
+
   Legion::Future legion_future_;
 };
 

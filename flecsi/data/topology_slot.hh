@@ -5,7 +5,7 @@
 #define FLECSI_DATA_TOPOLOGY_SLOT_HH
 
 #include "flecsi/data/tags.hh"
-#include "flecsi/exec/fwd.hh" // scheduler
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/flog.hh"
 #include "flecsi/util/types.hh" // Color
 
