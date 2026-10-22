@@ -38,6 +38,8 @@ class Flecsi(Flecsi):
             # OpenMPI 5.x uses bind-to core by default, limiting us to a single core
             env.set("PRTE_MCA_bindto", "none")
             env.set("PRTE_MCA_hwloc_default_binding_policy", "none")
+        if self.spec.satisfies("backend=legion ^realm+rocm"):
+            env.set("REALM_DEFAULT_ARGS", "-hip:ipc 0")
 
     def cmake_args(self):
         args = super().cmake_args()
