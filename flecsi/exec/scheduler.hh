@@ -216,9 +216,20 @@ exec::scheduler_predicated::scheduler_predicated(scheduler & s,
   flecsi::future<bool> f)
   : scheduler_base(s.runtime()), parent(&s), fut(std::move(f)) {}
 
+namespace exec {
+/// A task class that inherits from \c synchronous is executed synchronously.
+/// Its parameters that are (const) references are bound directly to its
+/// arguments (which then need not be movable).  It runs concurrently with
+/// other tasks already launched; executing it returns a \c future that is
+/// already ready.
+/// \ingroup execution
+struct synchronous {};
+} // namespace exec
+
 #ifdef DOXYGEN
 /// Example task class which is not really implemented.
-struct task_class {
+/// Inheriting from \c synchronous is optional.
+struct task_class : exec::synchronous {
   /// A task can be a static member function.
   /// Parameters and return type can vary.
   /// \param s execution space, if desired
@@ -232,14 +243,6 @@ struct task_class {
   /// \param s only allowed signature variation among specializations
   template<class S>
   static void task(S s) noexcept;
-
-  /// A task can be executed synchronously.
-  /// Its parameters that are (const) references are bound directly to its
-  /// arguments (which then need not be movable).  It runs concurrently with
-  /// other tasks already launched; executing it returns a \c future that is
-  /// already ready.
-  /// \note If this member does not exist, it is taken to be \c false.
-  static constexpr bool synchronous = true;
 };
 #endif
 

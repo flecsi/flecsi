@@ -44,7 +44,7 @@ enum task_attributes_mask_t : TaskAttributes {
   /// startup overhead.
   /// \deprecated Use the needed subset of
   ///   - \c scheduler::wait: finish previous tasks first
-  ///   - \c task_class::synchronous: wait on the task to run and let
+  ///   - \c exec::synchronous: wait on the task to run and let
   ///     reference parameters bind to arguments (but pointer parameters can
   ///     also be used to avoid copies of objects with sufficient lifetime)
   ///   - \c exec::group: run each point task on the corresponding process and
