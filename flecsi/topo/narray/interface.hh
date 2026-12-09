@@ -401,6 +401,8 @@ private:
     } // start
 
     static int xfer(fm_rw g, mfa mf, data::buffers::Transfer mv) noexcept {
+      g.maybe_reserve();
+
       // get the meta data for the index space
       meta_data md = mf->index.template get<Space>();
 

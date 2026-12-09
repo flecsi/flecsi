@@ -638,6 +638,13 @@ private:
   iterator b, e;
 };
 
+// From C++26.
+template<class T>
+auto
+indices(T t) {
+  return std::views::iota(T(0), t);
+}
+
 // A generic iterator implementation in terms of subscripting.
 template<class C>
 struct index_iterator {

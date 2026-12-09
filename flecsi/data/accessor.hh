@@ -294,6 +294,8 @@ struct ragged_accessor
     return off.span().size();
   }
   /// Return the number of elements across all rows.
+  /// \warning Do not call if the rows have been unpacked by \c
+  ///   mutator::reserve.
   /// \deprecated Sum row sizes if needed: noncontiguous storage will not
   ///   keep this value up to date.
   [[deprecated("sum row sizes")]] KOKKOS_INLINE_FUNCTION util::id
@@ -306,6 +308,8 @@ struct ragged_accessor
   }
 
   /// Get the elements without any row structure.
+  /// \warning Do not call if the rows have been unpacked by \c
+  ///   mutator::reserve.
   /// \deprecated Use (the non-contiguous) \c std::ranges::join_view.
   [[deprecated("use std::ranges::join_view")]]
   KOKKOS_INLINE_FUNCTION util::span<element_type> span() const {
@@ -383,7 +387,8 @@ struct accessor<ragged, T, P>
 /// Mutator for ragged fields.
 /// Sizes are \ref topo::repartition::resize "applied" before launching the
 /// task.  New sizes are \ref topo::with_size::growth "chosen" for the next
-/// task based on usage.
+/// task based on usage (except when \c reserve is used).
+/// This automatic resizing is \b deprecated.
 /// Cannot be used in a GPU task.
 /// \tparam P if write-only, all rows are discarded
 template<class T, Privileges P>
@@ -412,6 +417,9 @@ private:
 
 public:
   /// A row handle.
+  /// \note When \c mutator::reserve has been used, the
+  ///   behavior of exceeding the \c capacity() established then is undefined.
+  ///   It is \b deprecated that rows automatically allocate memory otherwise.
   /// \warning Unlike for \c std::vector, there is no guarantee of contiguity
   ///   between memory locations.
   struct row : util::with_index_iterator<const row> {
@@ -459,7 +467,7 @@ public:
     }
 
     size_type size() const noexcept {
-      return vec.size() + overflow->size();
+      return vec.size() + (overflow ? overflow->size() : 0);
     }
     [[nodiscard]] bool empty() const noexcept {
       return this->size() == 0;
@@ -467,23 +475,30 @@ public:
 
     size_type max_size() const noexcept {
       // C++26's std::saturating_cast:
-      return std::clamp(
-        overflow->max_size(), {}, {std::numeric_limits<util::id>::max()});
+      return overflow ? std::clamp(overflow->max_size(),
+                          {},
+                          {std::numeric_limits<util::id>::max()})
+                      : capacity();
     }
 
     size_type capacity() const noexcept {
-      return vec.capacity() + overflow->capacity();
+      return vec.capacity() + (overflow ? overflow->capacity() : 0);
     }
 
+    /// \deprecated Use \c mutator::reserve.
+    [[deprecated("use mutator::reserve")]]
     void reserve(size_type n) const {
       if(n > vec.capacity()) {
         overflow->reserve(n - vec.capacity());
       }
     }
 
+    /// \deprecated Do nothing (when using \c mutator::reserve).
+    [[deprecated("use mutator::reserve and omit call")]]
     void shrink_to_fit() const {
       vec.shrink_to_fit(); // no-op
-      overflow->shrink_to_fit();
+      if(overflow)
+        overflow->shrink_to_fit();
     }
 
     void clear() const noexcept {
@@ -507,7 +522,8 @@ public:
           std::min<size_type>(count, vec.capacity() - vec.size());
         size_type const bcount = count - scount;
         vec.insert(vec.end(), scount, value);
-        overflow->insert(overflow->end(), bcount, value);
+        if(bcount)
+          overflow->insert(overflow->end(), bcount, value);
         guard.reset = false;
       } // end of unwinding scope
       std::rotate(pos, middle, this->end());
@@ -522,7 +538,8 @@ public:
         auto guard = get_exception_guard();
         for(; first != last && vec.size() < vec.capacity(); ++first)
           vec.push_back(*first);
-        overflow->insert(overflow->end(), first, last);
+        if(first != last)
+          overflow->insert(overflow->end(), first, last);
         guard.reset = false;
       } // end of unwinding scope
       std::rotate(pos, middle, this->end());
@@ -550,7 +567,9 @@ public:
       assert(first <= last && "range reversed");
       assert(
         last.index() <= size() && "cannot erase beyond the end of the row");
-      if(first.index() >= vec.capacity()) {
+      if(!overflow)
+        vec.erase(span_iter(first), span_iter(last));
+      else if(first.index() >= vec.capacity()) {
         // entirely in buffer
         overflow->erase(buffer_iter(first), buffer_iter(last));
       }
@@ -625,7 +644,7 @@ public:
     /// Translates a row::iterator to a span iterator.  Changes the type from
     /// row::iterator to the iterator type expected by the span.
     auto span_iter(iterator iter) const noexcept {
-      assert(iter.index() < vec.capacity());
+      assert(iter.index() <= vec.capacity());
       return vec.begin() + iter.index();
     }
 
@@ -658,7 +677,7 @@ public:
     }
 
   private:
-    // We repack eagerly, so *overflow is empty if vec has unused capacity.
+    // Even if !!overflow, *overflow is empty if vec has unused capacity.
     base_type::vector vec;
     Overflow * overflow;
   }; // struct row
@@ -666,17 +685,101 @@ public:
   explicit mutator(const topo::resize::policy & p) : grow(p) {}
   ~mutator() {
     // Avoid needing a back pointer for a custom destructor:
-    if(over.use_count() == 1)
+    if(over.use_count() == 1 && !over->empty())
       commit();
   }
 
   /// Get the row at an index point.
   row operator[](size_type i) const {
-    return {acc.vec(i), &(*over)[i]};
+    return {acc.vec(i), !over->empty() ? &(*over)[i] : nullptr};
   }
   /// Get the number of rows.
   size_type size() const noexcept {
     return acc.size();
+  }
+
+  /// Launch kernels to move each row within the storage to allow growth.
+  /// Also call <code>reserve()</code>.
+  /// \param ex <code>\ref executor</code>
+  /// \param dest beginning of each row (increasing, from 0),
+  ///   accessible to \a ex
+  /// \attention In the current implementation, this operation is very
+  ///   expensive if a significant fraction of the previously free space used
+  ///   follows any one row (_e.g._, the last in a packed configuration).
+  /// \warning \c ragged_accessor::span and \c ragged_accessor::total must not
+  ///   be used if the rows are not packed.
+  void reserve(auto ex, std::span<util::id> dest) const {
+    if(dest.size() != size())
+      flog_fatal(dest.size() << " positions for " << size() << " rows");
+    const auto iv = util::indices(size());
+    auto & acc = this->acc; // shadow for capture
+    ex.forall(i, iv) {
+      const util::id r = acc.size();
+      const auto off = acc.get_offsets().span();
+      const auto p0 = acc.get_base().span().begin();
+      const auto d0 = dest.begin();
+      const auto invert = [&](util::id p, util::id b, util::id e) {
+        const util::id i = std::upper_bound(d0 + b, d0 + e, p) - d0 - 1;
+        return std::make_pair(i, p - dest[i]);
+      };
+      const auto v = acc.vec(i);
+      assert(i || !dest[i]);
+      assert(dest[i] + v.size() <=
+             (i < r - 1 ? dest[i + 1] : acc.get_base().span().size()));
+      util::id p = v.end() - p0, e = v.begin() + v.capacity() - p0;
+      auto [di, dj] = invert(p, 0, r);
+      auto doff = off.begin() + di;
+      while(p < e) {
+        if(dj < doff->size) { // implies the first value of f below
+          util::id mi = di, m = p++, f = doff->start + dj++;
+          new(&p0[m]) T(std::move(p0[f]));
+          while(true) {
+            m = f;
+            const auto [i2, j2] = invert(m,
+              m >= dest[mi] ? mi : 0,
+              [&, up = mi + 1] { return up < r && m < dest[up] ? up : r; }());
+            mi = i2;
+            const auto [b, n] = off[i2];
+            if(j2 >= n)
+              break;
+            f = b + j2;
+            p0[m] = std::move(p0[f]);
+          }
+          p0[m].~T();
+        }
+        else if(++di == r)
+          break;
+        else {
+          p = dest[di];
+          dj = 0;
+          ++doff;
+        }
+      }
+    };
+    ex.forall(i, iv) {
+      acc.get_offsets()[i].start = dest[i];
+    };
+    reserve();
+  }
+  /// Disable the deprecated features of per-row allocation, packing upon task
+  /// completion, and automatic resizing of element storage based on usage.
+  /// Use in a task that does not need to relocate rows to retain
+  /// the layout created by doing so previously.
+  /// \note The rows must not have been extended by this \c mutator.
+  void reserve() const {
+    for([[maybe_unused]] auto & o : *over)
+      assert(o.empty());
+    over->clear(); // shared with any copies
+  }
+  void maybe_reserve() const { // preserve any layout exploded by the user
+    bool gap = false;
+    for(auto r : *this) {
+      if(gap) {
+        reserve();
+        break;
+      }
+      gap = r.size() < r.capacity();
+    }
   }
 
   base_type & get_base() {
@@ -698,8 +801,10 @@ public:
     f(get_base(), util::identity());
     std::forward<F>(f)(
       get_size(), [](const auto & r) { return r.get_elements().sizes(); });
-    if(size()) // no-op on caller side
+    if(size()) { // no-op on caller side
+      sz = {acc.get_base().span().size()};
       over = std::make_shared<TaskBuffer>(size());
+    }
   }
 
 private:
@@ -892,6 +997,8 @@ public:
   /// The implementation is similar to \c std::flat_map from C++23.
   /// Insertion and deletion of elements are thus most efficient for the
   /// largest key values.
+  /// \note When \c mutator::reserve has been used, the
+  ///   behavior of exceeding the capacity established then is undefined.
   struct row {
     using key_type = typename Field::key_type;
     using value_type = typename base_row::value_type;
@@ -1074,6 +1181,16 @@ public:
   /// Get the number of rows.
   size_type size() const noexcept {
     return rag.size();
+  }
+  /// Move rows to allow growth.
+  /// \see The \c ragged mutator function.
+  void reserve(auto ex, std::span<util::id> dest) const {
+    rag.reserve(ex, dest);
+  }
+  /// Disable deprecated allocation features.
+  /// \see The \c ragged mutator function.
+  void reserve() const {
+    rag.reserve();
   }
 
   base_type & get_base() {

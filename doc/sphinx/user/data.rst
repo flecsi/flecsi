@@ -301,6 +301,9 @@ Layouts that support those operations provide `mutators` for the purpose:
 Just like an accessor, a mutator corresponds to a field reference argument and has privileges.
 The first access to a field with any of these layouts must use a write-only mutator to initialize it to the appropriate empty state.
 
+Because ``ragged`` and ``sparse`` mutators share the underlying storage among all index points, a decision must be made about how much is allotted to each.
+The ``mutator::reserve`` function allows this to be specified or adjusted; for backward compatibility, it must be called with no arguments in a task that wishes to retain the current allocations.
+
 Memory
 ^^^^^^
 Every layout that has a mutator has a maximum number of elements that can be stored.
@@ -310,11 +313,9 @@ For the ``ragged`` and ``sparse`` layouts, this maximum is shared among all the 
 (It might even be smaller than the index space if most index points are expected to have 0 elements.)
 
 Field references for ``ragged`` or ``sparse`` fields provide a ``get_elements`` member function that provides access to the topology component that stores elements.
-The object returned can be used to allocate memory manually (with ``resize``) or automatically based on a heuristic (with ``growth``).
+Use ``resize_with`` on it outside of a task to allocate memory; use ``resize`` instead if sizes are computed in some existing task.
 
-The current implementation of memory management for these layouts imposes several limitations.
-First, the automatic memory allocation is incompatible with :ref:`tracing`, so it is deferred until a trace ends (killing the process if the field runs out of space first).
-Moreover, they use further temporary allocations during a task that are incompatible with GPU execution, so they cannot be used in a ``toc`` task.
+The current implementation of memory management for these layouts also supports further temporary allocations during a task that are incompatible with GPU execution, so they cannot be used in a ``toc`` task.
 
 .. _multi-accessors:
 

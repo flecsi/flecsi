@@ -232,6 +232,7 @@ struct topology<P, data::detail::buffers_base> : data::detail::buffers_base,
 
    F and G can have different parameters but are invoked with the same
    arguments.
+   \sa \c mutator::maybe_reserve
   */
   template<auto & F, auto & G, class... AA>
   void xfer(scheduler & s, AA &&... aa) {
@@ -398,9 +399,11 @@ struct buffers : topo::specialization<detail::buffers_category, buffers> {
         else
           row.clear();
         util::id n = r();
-        row.reserve(row.size() + n);
-        while(r && n--)
+        while(r && n--) {
+          flog_assert(
+            row.size() < row.max_size(), "ghost row exceeds reserved capacity");
           row.push_back(r());
+        }
       }
       flog_assert(!r, "too many ghost rows");
     }

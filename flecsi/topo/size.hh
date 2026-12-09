@@ -33,6 +33,7 @@ struct resize : specialization<column, resize> {
   /// Each new size is derived from the current size and amount of it used.
   /// \note Reducing the size may reduce data movement, but does not by itself
   ///   release memory.
+  /// \deprecated Used only for deprecated \c with_size::growth.
   struct policy {
     /// Specify a policy.  The defaults always maintain the current size.
     /// The floating-point parameters control geometric reallocation.
@@ -111,6 +112,7 @@ struct with_size { // separate to control initialization order
   }
   resize::topology sz;
   /// Automatic growth control.
+  /// \deprecated Use \c repartition::resize_with.
   resize::policy growth;
   future<bool> rsz_required;
 };

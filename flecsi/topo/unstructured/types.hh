@@ -207,7 +207,8 @@ struct unstructured_base : base {
 
   struct idx_itvls {
     static constexpr bool synchronous = true;
-    static void task(const std::vector<index_color> & vic,
+    static void task(exec::cpu cpu,
+      const std::vector<index_color> & vic,
       destination_intervals & intervals,
       source_pointers & pointers,
       field<util::id, data::ragged>::mutator<wo> ci,
@@ -219,11 +220,23 @@ struct unstructured_base : base {
       intervals[i] = ic.ghost_intervals();
       auto & pts = pointers[i];
 
+      {
+        std::vector<util::id> cd, sd;
+        cd.reserve(ic.peers.size());
+        sd.reserve(ic.peers.size());
+        for(util::id co = 0, so = 0; auto const & [_, pe] : ic.peers) {
+          cd.push_back(std::exchange(co, co + pe.ghost.size()));
+          sd.push_back(std::exchange(so, so + pe.shared.size()));
+        }
+        // These are of course synchronous:
+        ci.reserve(cpu.executor(), cd);
+        si.reserve(cpu.executor(), sd);
+      }
+
       auto ci1 = ci.begin(), si1 = si.begin();
       for(auto const & [global, pe] : ic.peers) {
         auto c = *ci1++, s = *si1++;
         auto & p = pts[global];
-        c.reserve(pe.ghost.size());
         p.reserve(pe.ghost.size());
         for(auto [rid, lid] : pe.ghost) {
           p.emplace_back(lid, rid);
@@ -310,6 +323,8 @@ struct unstructured_base : base {
       cga cgraph,
       cga cgraph_shared,
       data::buffers::Transfer mv) noexcept {
+      g.maybe_reserve();
+
       // find the number of send buffers
       int p = cgraph_shared.size();
       for(auto pg : cgraph) { // over peers

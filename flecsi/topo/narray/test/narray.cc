@@ -470,12 +470,9 @@ test_mesh(scheduler & s,
     }
 
     // ragged field
-    auto & tf = rf(m).get_elements();
-
-    // Set growth policy lo=0.1 to maintain correct size for all D
-    tf.growth = {0, 0, 0.1, 0.5, 1};
-    s.execute<allocate_field<D>>(f(m), tf.sizes(), sz);
-    tf.resize();
+    rf(m).get_elements().resize_with([&](topo::resize::FieldReference r) {
+      s.execute<allocate_field<D>>(f(m), r, sz);
+    });
 
     EXPECT_EQ((s.test<init_verify_rf<D, false>>(m, rf(m), sz, diagonals)), 0);
 
@@ -529,10 +526,9 @@ narray_driver(scheduler & s) {
       // ragged field
       util::id sz = 100;
 
-      auto & tf = rf1(m1).get_elements();
-      tf.growth = {0, 0, 0.25, 0.5, 1};
-      s.execute<allocate_field<1>>(f1(m1), tf.sizes(), sz);
-      tf.resize();
+      rf1(m1).get_elements().resize_with([&](topo::resize::FieldReference r) {
+        s.execute<allocate_field<1>>(f1(m1), r, sz);
+      });
 
       s.execute<init_verify_rf<1, false>>(m1, rf1(m1), sz, true);
       s.execute<print_rf<1>>(exec::on, m1, rf1(m1));

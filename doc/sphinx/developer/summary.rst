@@ -127,7 +127,7 @@ Higher-level layouts are implemented in terms of it:
 * ``dense`` creates ``T`` objects in a ``raw`` array.
 * ``single`` provides syntactic sugar for the case of arrays of length 1 (per color).
 * ``ragged`` stores a resizable array of ``T`` at *each* index point, as if the field type were ``std::vector<T>``.
-  The elements of the arrays are packed in an underlying ``raw`` field (with slack space to reduce reallocations, as with ``std::vector`` itself); the offsets and sizes of each array are stored in a separate ``dense`` field.
+  The elements of all the arrays are stored in an underlying ``raw`` field (with gaps to allow growth); the offsets and sizes of each array are stored in a separate ``dense`` field.
 * ``sparse`` stores a mapping from integers to ``T`` at each index point, as if the field type were ``std::map<std::size_t,T>``.
   The implementation is simply a ``ragged`` field of ``std::pair<std::size_t,T>``, with each row sorted by the key.
 * ``particle`` stores a set of ``T`` objects bounded by the size of the index space.
@@ -160,8 +160,8 @@ The syntax ``field<T,L>::accessor1<P>`` may be used to reuse such a pack.
 The actual type of an accessor is ``data::accessor<L,T,P>``, which must be used for template argument deduction to apply.
 Note that there is no mechanism at present to overlap the ghost copies with a task that does not require access to ghosts or write access to shared points.
 
-When the arrays for one or more index points in a ``ragged`` or ``sparse`` field are resized, they must be repacked.
-To do so efficiently, the interface for such resizing is provided by accessor variants called `mutators`, which use temporary storage (from the ordinary heap) to track changes made by a task and then apply those changes when it finishes.
+When the arrays for one or more index points in a ``ragged`` or ``sparse`` field are resized, they may need to be rearranged to avoid overlap.
+This process is managed by accessor variants called `mutators`; for backward compatibility, they by default use temporary storage (from the ordinary heap) to track changes made by a task and then apply those changes when it finishes.
 They automatically resize such fields (according to a policy set by the topology) to maintain slack space for insertions, but the process simply fails if that guess is overrun.
 Mutators also have permissions: write-only mutators (re)initialize a field (to all empty structures).
 Multiple permissions distinguish mutators that trigger ghost copies from those that implement them.
@@ -214,7 +214,7 @@ The `global topology` (described further below) is a special case: it uses a ``r
 A task that writes to a global topology instance must therefore be a single launch or use a reduction accessor, which combines values from all point tasks using a reduction operation (see below).
 
 ``bind_parameters``, on the task side, delegates to the ``bind_accessors`` entry point, which consults the recruited resources to obtain values for the contained ``span`` (and ``Legion::Future``) objects.
-(``ragged`` and (thus) ``sparse`` mutators also allocate temporary buffers for insertions, but those are merely local.)
+(``ragged`` and (thus) ``sparse`` mutators also can allocate temporary buffers for insertions, but those are merely local.)
 
 On both sides, caller and task, various tag base classes are used to recognize relevant FleCSI types for the parameters.
 The most important of these is ``send_tag``: task-parameter types that inherit from it provide a member function template called ``send`` to send an object from a task caller to the task itself.

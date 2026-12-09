@@ -22,6 +22,11 @@ Deprecated
 ^^^^^^^^^^
 * Data
 
+  * Ragged/sparse mutators
+
+    * ``row::reserve``, and in general that ``row`` objects automatically allocate memory |mdash| use ``mutator::reserve``
+    * ``row::shrink_to_fit`` |mdash| omit when using ``mutator::reserve``
+
   * ``total`` and ``span`` in ``ragged`` accessors |mdash| use ``std::ranges::join_view``
 
 * Execution
@@ -32,6 +37,7 @@ Deprecated
 * Topologies
 
   * ``mpi_coloring`` |mdash| construct ``coloring`` objects directly, possibly with :ref:`strong` to access non-field data
+  * ``resize::policy`` and ``with_size::growth`` |mdash| use ``repartition::resize_with`` (which works with ``reserve`` for ragged/sparse mutators)
 
 * Logging
   
@@ -41,6 +47,8 @@ New features
 ^^^^^^^^^^^^
 * Data
 
+  * ``reserve`` in ragged/sparse mutators moves data to allow row growth without allocation, or without arguments retains such movement.
+    Note that using it disables (deprecated) automatic resizing and generally invalidates the (deprecated) ``total`` and ``span`` in the ``ragged`` accessor.
   * ``params_tag`` is a base class for user-defined classes that are a composition of task-parameter types (like field accessors).
   * ``arg_tag`` is a base class for user-defined classes that specifiy custom handling as a task argument.
   * ``field::definition::Reference`` is the type of field references obtained from the field definition.
