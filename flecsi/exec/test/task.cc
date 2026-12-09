@@ -383,6 +383,16 @@ var(const std::variant<field<int>::accessor<ro>,
     v);
 }
 
+bool
+id(bool b) noexcept {
+  return b;
+}
+
+int
+predicated_task() noexcept {
+  return 5;
+}
+
 int
 task_driver(scheduler & s) {
   UNIT() {
@@ -522,6 +532,12 @@ task_driver(scheduler & s) {
       };
     EXPECT_EQ(arr_f(arr_i), 0);
     EXPECT_EQ(arr_f(arr_d), 0);
+
+    // Test predicated scheduler with false and true predicates
+    EXPECT_EQ(
+      s.predicated(s.execute<id>(false)).execute<predicated_task>().get(), 0);
+    EXPECT_EQ(
+      s.predicated(s.execute<id>(true)).execute<predicated_task>().get(), 5);
   };
 } // task_driver
 

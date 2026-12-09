@@ -1,12 +1,12 @@
 flecsi_headers(
   backend.hh
   fold.hh
-  fwd.hh
+  future.hh
   kernel.hh
   launch.hh
   params.hh
   task_attributes.hh
-  future.hh
+  scheduler.hh
 )
 
 if(FLECSI_BACKEND STREQUAL "legion")

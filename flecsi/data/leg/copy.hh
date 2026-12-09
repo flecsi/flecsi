@@ -6,8 +6,8 @@
 #ifndef FLECSI_DATA_LEG_COPY_HH
 #define FLECSI_DATA_LEG_COPY_HH
 
-#include "flecsi/exec/fwd.hh"
 #include "flecsi/exec/launch.hh"
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/topo/color.hh"
 
 namespace flecsi::data {

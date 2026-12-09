@@ -98,8 +98,10 @@ public:
   // Delay the execution of the given task until all dependencies have been
   // satisfied (if any).
   template<typename R, typename Task>
-  std::pair<::hpx::shared_future<R>, run::comms::ptr>
-  delay_execution(std::string task_name, Task && task) && {
+  std::pair<::hpx::shared_future<R>, run::comms::ptr> delay_execution(
+    std::string task_name,
+    Task && task,
+    ::hpx::shared_future<bool> pred) && {
     auto comms = run::comms::make();
     // First dependency has lowest priority:
     comms->depend(run::context::instance().world_comms);
@@ -125,7 +127,8 @@ public:
         comm = need_comm ? &comms->get() : nullptr,
         // Keep comm alive if the hold can't:
         own = need_comm && read.empty() && write.empty() ? comms : nullptr](
-        data::dependencies::type deps) mutable {
+        data::dependencies::type deps,
+        ::hpx::shared_future<bool> pred) mutable {
         const auto done = out(); // HPX doesn't destroy functors promptly
         // manage task_local variables for this task
         run::task_local_base::guard tlg;
@@ -137,9 +140,14 @@ public:
         for(auto && f : std::forward<decltype(deps)>(deps))
           f.get();
 
+        // Check predicate if provided
+        if(pred.valid() && !pred.get())
+          return R();
+
         return task(regions_partitions, comm);
       },
-      dependencies.detach())
+      dependencies.detach(),
+      std::move(pred))
                .share();
     // Publish to the fields used.  There is no race with the task, since
     // tasks never access any field futures.

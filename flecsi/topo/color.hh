@@ -8,7 +8,7 @@
 #define FLECSI_TOPO_COLOR_HH
 
 #include "flecsi/data/topology.hh"
-#include "flecsi/exec/fwd.hh" // topology
+#include "flecsi/exec/scheduler.hh" // topology
 
 namespace flecsi::topo {
 /// \addtogroup topology

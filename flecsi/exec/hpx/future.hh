@@ -59,6 +59,10 @@ struct future_impl : future_base {
     return future_.get();
   }
 
+  bool valid() const {
+    return future_.valid();
+  }
+
 private:
   ::hpx::shared_future<R> future_;
 };

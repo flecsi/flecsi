@@ -78,7 +78,7 @@ struct state::gather {
 void
 state::flush() {
   if(communicate())
-    exec::reduce_internal<gather::task, void, 0>(this, *commp);
+    scheduler::instance->launch<gather::task, void, 0>(this, *commp);
   else
     send_to_one(false, MPI_COMM_NULL);
   tasks = 0;

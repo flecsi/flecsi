@@ -6,6 +6,7 @@
 
 #include "flecsi/exec/backend.hh"
 #include "flecsi/exec/fold.hh"
+#include "flecsi/exec/future.hh"
 #include "flecsi/exec/kernel.hh"
 
 #include "flecsi/flog.hh"
@@ -52,49 +53,52 @@ struct task_local
 
 /// \}
 
+template<class D>
 template<class V, class R, class... AA>
 auto
-scheduler::reduce(AA &&... aa) {
-  static constexpr bool sync = exec::synchronous_task<V>;
-  if constexpr(exec::has_variant_v<V, void>)
+exec::scheduler_base<D>::reduce(AA &&... aa) {
+  static constexpr bool sync = synchronous_task<V>;
+  if constexpr(has_variant_v<V, void>)
     return reduce<V::task, R, sync>(std::forward<AA>(aa)...);
   else {
-    static_assert(exec::consistent_task<V, exec::cpu, exec::gpu, exec::omp>,
+    static_assert(consistent_task<V, cpu, gpu, omp>,
       "inconsistent parameter types for variants");
-    using space = exec::task_variant<V>;
+    using space = task_variant<V>;
     return reduce<V::template task<space>, R, space::proc, sync>(
       std::forward<AA>(aa)...);
   }
 }
+template<class D>
 template<auto & F, class R, bool S, class... AA>
 auto
-scheduler::reduce(AA &&... aa) {
-  using ps = typename exec::param_space<
-    typename util::function_t<F>::arguments_type>::type;
-  return reduce<F,
-    R,
-    std::conditional_t<std::is_void_v<ps>, exec::cpu, ps>::proc,
-    S>(std::forward<AA>(aa)...);
-}
-template<auto & F, class R, exec::processor P, bool S, class... AA>
-auto
-scheduler::reduce(AA &&... aa) {
-  static_assert(util::function_t<F>::nonthrowing, "tasks must be noexcept");
-  flog::maybe_flush();
-  return exec::reduce_internal<F, R, as_mask(P) | (S ? +synchronous_impl : 0)>(
+exec::scheduler_base<D>::reduce(AA &&... aa) {
+  using ps = param_space<typename util::function_t<F>::arguments_type>::type;
+  return reduce<F, R, std::conditional_t<std::is_void_v<ps>, cpu, ps>::proc, S>(
     std::forward<AA>(aa)...);
 }
+template<class D>
+template<auto & F, class R, exec::processor P, bool S, class... AA>
+auto
+exec::scheduler_base<D>::reduce(AA &&... aa) {
+  static_assert(util::function_t<F>::nonthrowing, "tasks must be noexcept");
+  flog::maybe_flush();
+  return static_cast<D &>(*this)
+    .template launch<F, R, as_mask(P) | (S ? +synchronous_impl : 0)>(
+      std::forward<AA>(aa)...);
+}
+template<class D>
 template<auto & F, class... AA>
 int
-scheduler::test(AA &&... aa) {
-  return reduce<F, exec::fold::sum>(std::forward<AA>(aa)...).get();
-}
-template<class V, class... AA>
-int
-scheduler::test(AA &&... aa) {
-  return reduce<V, exec::fold::sum>(std::forward<AA>(aa)...).get();
+exec::scheduler_base<D>::test(AA &&... aa) {
+  return reduce<F, fold::sum>(std::forward<AA>(aa)...).get();
 }
 
+template<class D>
+template<class V, class... AA>
+int
+exec::scheduler_base<D>::test(AA &&... aa) {
+  return reduce<V, fold::sum>(std::forward<AA>(aa)...).get();
+}
 template<class T, class... AA>
 auto &
 scheduler::allocate(std::unique_ptr<topology<T>> & p,
@@ -114,10 +118,8 @@ template<auto & Task,
   typename... Args>
 auto
 reduce(Args &&... args) {
-  using namespace exec;
-
   flog::maybe_flush();
-  return reduce_internal<Task, Reduction, Attributes, Args...>(
+  return scheduler::instance->launch<Task, Reduction, Attributes>(
     std::forward<Args>(args)...);
 } // reduce
 

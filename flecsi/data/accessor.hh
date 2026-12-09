@@ -5,8 +5,8 @@
 #define FLECSI_DATA_ACCESSOR_HH
 
 #include "flecsi/data/topology_accessor.hh"
-#include "flecsi/exec/fwd.hh"
 #include "flecsi/exec/launch.hh"
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/topo/size.hh"
 #include "flecsi/util/array_ref.hh"
 #include <flecsi/data/field.hh>

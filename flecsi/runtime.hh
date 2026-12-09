@@ -4,7 +4,7 @@
 #ifndef FLECSI_RUNTIME_HH
 #define FLECSI_RUNTIME_HH
 
-#include "flecsi/exec/fwd.hh"
+#include "flecsi/exec/scheduler.hh"
 #include "flecsi/run/backend.hh"
 #include "flecsi/run/control.hh"
 #include "flecsi/run/options.hh"

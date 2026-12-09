@@ -62,6 +62,36 @@ struct arg_tag : convert_tag {};
 /// \}
 } // namespace data
 
+struct scheduler;
+namespace topo {
+template<class, class>
+struct topology;
+}
+
+/// A topology instance.
+/// Pass to a task expecting a \c topology_accessor.
+/// \tparam Topo specialization
+/// \note A \c specialization provides aliases for both these types.
+/// \warning No topologies may exist outside of \c start or \c control.
+///
+/// \ns.
+/// \ingroup data
+template<class Topo>
+#ifdef DOXYGEN
+struct topology {
+  /// A topology can be constructed from its \c coloring type.
+  topology(scheduler &, const typename Topo::coloring &);
+  /// Immovable.
+  topology(topology &&) = delete; // some internal topologies are movable
+
+  /// Return the number of colors over which the topology is partitioned.
+  /// This is not implemented by the unpartitioned \c global topology.
+  Color colors() const;
+};
+#else
+using topology = topo::topology<Topo, typename Topo::base>;
+#endif
+
 } // namespace flecsi
 
 #endif

@@ -6,7 +6,7 @@
 
 #include "flecsi/config.hh"
 #include "flecsi/data/field_info.hh"
-#include "flecsi/exec/fwd.hh" // topology
+#include "flecsi/data/tags.hh"
 #include "flecsi/flog.hh"
 #include "flecsi/util/constant.hh"
 #include "flecsi/util/demangle.hh"

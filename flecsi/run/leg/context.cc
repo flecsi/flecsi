@@ -146,7 +146,7 @@ param_locker::run() {
       else if(lease(), [&, it = tasks.try_emplace(i).first] {
                 const bool zero = !--it->second.ref;
                 if(zero) {
-                  phase_done<true>(it);
+                  phase_done<true>(it, &task::executed);
                   if(closed && tasks.empty())
                     done = true;
                 }
@@ -163,7 +163,7 @@ param_locker::run() {
         // If we haven't launched the task yet, make a blocking placeholder:
         const auto [it, nu] = tasks.try_emplace(i);
         if(!nu) {
-          phase_done<true>(it);
+          phase_done<true>(it, &task::executed);
         }
       }();
 }

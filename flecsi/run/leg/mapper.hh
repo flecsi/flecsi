@@ -176,9 +176,8 @@ public:
     DefaultMapper::select_task_options(ctx, task, output);
     // Mysteriously, the top-level task has 16 bytes of argument.
     if(task.arglen == sizeof(task_idx)) {
-      if(auto group = run::context::instance()
-           .params.map(run::get1<task_idx>(task))
-           .get_group();
+      if(auto group =
+           run::context::instance().params.map(run::index(task)).get_group();
         group && node_id < static_cast<std::size_t>(group->size())) {
         // Prevent tracing to preserve group semantics.
         output.memoize = false;

@@ -2,11 +2,12 @@
 // All rights reserved.
 
 // Forward declarations for task execution, for use by templated code on which
-// the definition of reduce depends.  Other clients must include execution.hh.
+// the definition of launch depends.  Other clients must include execution.hh.
 
-#ifndef FLECSI_EXEC_FWD_HH
-#define FLECSI_EXEC_FWD_HH
+#ifndef FLECSI_EXEC_SCHEDULER_HH
+#define FLECSI_EXEC_SCHEDULER_HH
 
+#include "flecsi/exec/future.hh"
 #include "flecsi/exec/task_attributes.hh"
 #include "flecsi/util/types.hh" // Color
 
@@ -15,36 +16,6 @@
 #include <utility>
 
 namespace flecsi {
-struct scheduler;
-
-namespace topo {
-template<class, class>
-struct topology;
-}
-
-/// A topology instance.
-/// Pass to a task expecting a \c topology_accessor.
-/// \tparam Topo specialization
-/// \note A \c specialization provides aliases for both these types.
-/// \warning No topologies may exist outside of \c start or \c control.
-///
-/// \ns.
-/// \ingroup data
-template<class Topo>
-#ifdef DOXYGEN
-struct topology {
-  /// A topology can be constructed from its \c coloring type.
-  topology(scheduler &, const typename Topo::coloring &);
-  /// Immovable.
-  topology(topology &&) = delete; // some internal topologies are movable
-
-  /// Return the number of colors over which the topology is partitioned.
-  /// This is not implemented by the unpartitioned \c global topology.
-  Color colors() const;
-};
-#else
-using topology = topo::topology<Topo, typename Topo::base>;
-#endif
 
 /// \addtogroup execution
 /// \{
@@ -81,12 +52,15 @@ execute(ARGS &&... args) {
 
 struct runtime;
 
-/// Launches tasks according to their execution-space (template) parameters.
-/// An instance is passed to control-model actions that accept it.
-struct scheduler {
-  explicit scheduler(flecsi::runtime & r) : r(r) {}
+namespace exec {
+
+/// Common interface for launching tasks.
+/// Available for \c scheduler and the result of \c scheduler::predicated.
+template<class D>
+struct scheduler_base {
+  explicit scheduler_base(const flecsi::runtime & r) : r(r) {}
   /// Immovable.
-  scheduler(scheduler &&) = delete;
+  scheduler_base(scheduler_base &&) = delete;
 
   /// Launch a variant of a reduction task.
   template<class, class R, class... AA>
@@ -139,6 +113,41 @@ struct scheduler {
   template<auto &, class... AA>
   [[nodiscard]] int test(AA &&...);
 
+  /// Get the runtime (which created this scheduler).
+  const flecsi::runtime & runtime() const {
+    return r;
+  }
+
+private:
+  template<auto &, class, bool, class... AA>
+  auto reduce(AA &&...);
+  template<auto &, class, processor, bool, class... AA>
+  auto reduce(AA &&...);
+  const flecsi::runtime & r;
+};
+
+struct scheduler_predicated : scheduler_base<scheduler_predicated> {
+  explicit scheduler_predicated(const flecsi::runtime & r,
+    flecsi::future<bool> f = {})
+    : scheduler_base(r), fut(std::move(f)) {}
+
+  template<auto & F,
+    class Reduction,
+    TaskAttributes Attributes,
+    typename... Args>
+  auto launch(Args &&... args);
+
+private:
+  flecsi::future<bool> fut;
+};
+
+} // namespace exec
+
+/// Launches tasks according to their execution-space (template) parameters.
+/// An instance is passed to control-model actions that accept it.
+struct scheduler : exec::scheduler_base<scheduler> {
+  explicit scheduler(flecsi::runtime & r) : scheduler_base(r) {}
+
   /// Create a topology instance with specialization support.
   /// Calls the specialization's \c initialize on the topology instance.
   /// \param p where to store the topology
@@ -156,18 +165,25 @@ struct scheduler {
   // Will become a non-static member of runtime in 3.
   static std::optional<scheduler> instance;
 
-  /// Get the runtime (which created this scheduler).
-  const flecsi::runtime & runtime() const {
-    return r;
+  /// \if core
+  /// Backend-specific task launch.  Delegates to a non-predicated
+  /// \c exec::scheduler_predicated so that all launches share one code path.
+  /// \endif
+  template<auto & F,
+    class Reduction,
+    TaskAttributes Attributes,
+    typename... Args>
+  auto launch(Args &&... args) {
+    return exec::scheduler_predicated(runtime())
+      .launch<F, Reduction, Attributes>(std::forward<Args>(args)...);
   }
 
-private:
-  template<auto &, class, bool, class... AA>
-  auto reduce(AA &&...);
-  template<auto &, class, exec::processor, bool, class... AA>
-  auto reduce(AA &&...);
-
-  flecsi::runtime & r;
+  /// Create a predicated scheduler from a boolean future.
+  /// \return a \c scheduler_base that executes tasks only if \a pred yields \c
+  /// true (and otherwise produces value-initialized results)
+  exec::scheduler_predicated predicated(flecsi::future<bool> pred) const {
+    return exec::scheduler_predicated(runtime(), std::move(pred));
+  }
 };
 inline std::optional<scheduler> scheduler::instance;
 
