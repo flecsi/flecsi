@@ -55,7 +55,7 @@ struct resize : specialization<column, resize> {
       float s = 0)
       : min(m), extra(e), lo(l), hi(h), hyst(l ? s : 1) {}
 
-    data::prefixes_base::size_request operator()(util::id n,
+    KOKKOS_FUNCTION data::prefixes_base::size_request operator()(util::id n,
       util::id cap) const {
       const auto slow = [this](float a, float b) {
         return std::pow(a, hyst) * std::pow(b, 1 - hyst);

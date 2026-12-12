@@ -431,9 +431,11 @@ struct field_register<T, ragged, Topo, Space>
 } // namespace detail
 
 namespace detail {
-template<class T>
-struct scalar_access;
 struct host_only {};
+template<class T>
+struct proc_bind {
+  T & t;
+};
 struct save_for_epilog {};
 } // namespace detail
 

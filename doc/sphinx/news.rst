@@ -47,8 +47,12 @@ New features
 ^^^^^^^^^^^^
 * Data
 
-  * ``reserve`` in ragged/sparse mutators moves data to allow row growth without allocation, or without arguments retains such movement.
-    Note that using it disables (deprecated) automatic resizing and generally invalidates the (deprecated) ``total`` and ``span`` in the ``ragged`` accessor.
+  * Ragged/sparse mutators
+
+    * ``reserve`` moves data to allow row growth without allocation, or without arguments retains such movement.
+      Note that using it disables (deprecated) automatic resizing and generally invalidates the (deprecated) ``total`` and ``span`` in the ``ragged`` accessor.
+    * GPU tasks can use them (with the capacity from ``reserve`` only).
+
   * ``params_tag`` is a base class for user-defined classes that are a composition of task-parameter types (like field accessors).
   * ``arg_tag`` is a base class for user-defined classes that specifiy custom handling as a task argument.
   * ``field::definition::Reference`` is the type of field references obtained from the field definition.

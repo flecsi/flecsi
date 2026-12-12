@@ -315,8 +315,6 @@ For the ``ragged`` and ``sparse`` layouts, this maximum is shared among all the 
 Field references for ``ragged`` or ``sparse`` fields provide a ``get_elements`` member function that provides access to the topology component that stores elements.
 Use ``resize_with`` on it outside of a task to allocate memory; use ``resize`` instead if sizes are computed in some existing task.
 
-The current implementation of memory management for these layouts also supports further temporary allocations during a task that are incompatible with GPU execution, so they cannot be used in a ``toc`` task.
-
 .. _multi-accessors:
 
 Multi-color accessors

@@ -294,9 +294,14 @@ public:
 
   template<class... AA>
   constexpr reference emplace_back(AA &&... aa) const {
-    if(auto p = try_emplace_back(std::forward<AA>(aa)...))
-      return *p;
-    throw std::bad_alloc();
+    const auto p = try_emplace_back(std::forward<AA>(aa)...);
+#ifdef FLECSI_DEVICE_CODE
+    assert(p);
+#else
+    if(!p)
+      throw std::bad_alloc();
+#endif
+    return *p;
   }
   template<class... AA>
   constexpr opt_ref try_emplace_back(AA &&... aa) const {
