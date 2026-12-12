@@ -25,13 +25,13 @@ using subrow = std::pair<util::id, util::id>; // [begin, end)
 struct prefixes_base {
   // A helper allowing to detect when resizing can be skipped
   struct size_request {
-    size_request() = default;
-    size_request(std::size_t sz, bool rsz_req = false)
+    constexpr size_request() = default;
+    constexpr size_request(std::size_t sz, bool rsz_req = false)
       : sz(sz), hard(rsz_req) {}
-    operator std::size_t() const {
+    constexpr operator std::size_t() const {
       return sz;
     }
-    bool required() const {
+    constexpr bool required() const {
       return hard;
     }
 

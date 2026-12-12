@@ -33,6 +33,7 @@ struct resize : specialization<column, resize> {
   /// Each new size is derived from the current size and amount of it used.
   /// \note Reducing the size may reduce data movement, but does not by itself
   ///   release memory.
+  /// \deprecated Used only for deprecated \c with_size::growth.
   struct policy {
     /// Specify a policy.  The defaults always maintain the current size.
     /// The floating-point parameters control geometric reallocation.
@@ -54,7 +55,7 @@ struct resize : specialization<column, resize> {
       float s = 0)
       : min(m), extra(e), lo(l), hi(h), hyst(l ? s : 1) {}
 
-    data::prefixes_base::size_request operator()(util::id n,
+    KOKKOS_FUNCTION data::prefixes_base::size_request operator()(util::id n,
       util::id cap) const {
       const auto slow = [this](float a, float b) {
         return std::pow(a, hyst) * std::pow(b, 1 - hyst);
@@ -111,6 +112,7 @@ struct with_size { // separate to control initialization order
   }
   resize::topology sz;
   /// Automatic growth control.
+  /// \deprecated Use \c repartition::resize_with.
   resize::policy growth;
   future<bool> rsz_required;
 };

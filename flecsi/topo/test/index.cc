@@ -32,6 +32,7 @@ struct trivial_array : topo::specialization<topo::user, trivial_array> {};
 using short_part = field<short, particle>;
 const short_part::definition<trivial_array> particles;
 const intN::definition<trivial_array> arag;
+const field<util::id>::definition<trivial_array> offs;
 
 constexpr std::size_t column = 42;
 
@@ -94,8 +95,8 @@ assign(exec::cpu s,
   const auto i = s.launch().index;
   flog(info) << "assign on " << i << std::endl;
   p = i;
-  static_assert(std::is_same_v<decltype(r.get_offsets().span()),
-    util::span<const util::id>>);
+  static_assert(std::is_const_v<
+    std::remove_reference_t<decltype(r.get_offsets().span().front())>>);
   r[0].back() = 1;
   ++sp[0](column + i);
 } // assign
@@ -148,10 +149,10 @@ check(exec::cpu es,
     const auto me = es.launch().index;
     flog(info) << "check on " << me << std::endl;
     ASSERT_EQ(p, me);
-    EXPECT_GE(r.get_base().span().size(), r.span().size() * 2);
     ASSERT_EQ(r.size(), 1u);
     const auto s = r[0];
     static_assert(std::is_same_v<decltype(s), const util::span<const int>>);
+    EXPECT_GE(r.get_base().span().size(), s.size() * 2);
     ASSERT_EQ(s.size(), me + 1);
     EXPECT_EQ(s.back(), 1);
     const auto sg = g[0];
@@ -225,7 +226,7 @@ use_map(exec::cpu s,
     const auto mc = mm.components();
     EXPECT_EQ(mc.size(), ac.size());
     for(auto [c, m] : mc)
-      m[0].resize(c + 1, c);
+      m[1].resize(c + 1, c);
   };
 }
 
@@ -233,8 +234,43 @@ int
 check_map(exec::cpu s, intN::accessor<ro> a) noexcept {
   UNIT() {
     const auto c = s.launch().index;
-    ASSERT_EQ(a[0].size(), c + 1);
-    EXPECT_EQ(a[0].back(), c);
+    ASSERT_EQ(a[1].size(), c + 1);
+    EXPECT_EQ(a[1].back(), c);
+  };
+}
+
+void
+reserve(exec::accelerator s,
+  intN::mutator<rw> m,
+  field<util::id>::accessor<wo> ia) noexcept {
+  const auto n = s.launch().index + 1;
+  const auto ex = s.executor();
+  const auto ind = util::indices(m.size());
+  ex.forall(i, ind) {
+    ia[i] = [&]() -> util::id {
+      switch(i) {
+        case 0:
+          return 0;
+        case 1:
+          return 1; // move the non-empty row
+        case 2:
+          return n + 1;
+        default:
+          return n + 2; // space for one more element
+      }
+    }();
+  };
+  m.reserve(ex, ia.span());
+  ex.forall(i, ind) {
+    const auto r = m[i];
+    switch(i) {
+      case 0:
+      case 2:
+        r.push_back(n);
+        break;
+      case 3: // the last row can have capacity
+        assert(!r.capacity());
+    }
   };
 }
 
@@ -301,13 +337,16 @@ index_driver(scheduler & s) {
     trivial_array::topology a(s, trivial_array::coloring(np, 12));
     EXPECT_EQ(s.test<part>(exec::on, particles(a)), 0);
     arag(a).get_elements().resize_with([&](topo::resize::FieldReference sz) {
-      s.execute<allocate>(exec::on, sz);
+      s.execute<*[](topo::resize::Field::accessor<wo> a, util::id n) noexcept {
+        a = n;
+      }>(sz, np + 2);
     });
 
     auto lm = launch::make(
       s, a, launch::robin(a.colors(), std::max(np / process_fraction, {1})));
     EXPECT_EQ(s.test<use_map>(exec::on, np, particles(lm), arag(lm)), 0);
     EXPECT_EQ(s.test<check_map>(exec::on, arag(a)), 0);
+    s.execute<reserve>(exec::on, arag(a), offs(a));
   };
 } // index
 

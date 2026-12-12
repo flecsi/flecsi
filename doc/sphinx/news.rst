@@ -20,6 +20,15 @@ Changes in v2.5.0
 
 Deprecated
 ^^^^^^^^^^
+* Data
+
+  * Ragged/sparse mutators
+
+    * ``row::reserve``, and in general that ``row`` objects automatically allocate memory |mdash| use ``mutator::reserve``
+    * ``row::shrink_to_fit`` |mdash| omit when using ``mutator::reserve``
+
+  * ``total`` and ``span`` in ``ragged`` accessors |mdash| use ``std::ranges::join_view``
+
 * Execution
 
   * ``execute`` and ``reduce`` |mdash| use ``scheduler`` versions, replacing execution-space attributes with parameters and `MPI tasks <api/user/group__execution.html#gga7b0ca5b879fe56b356b7c20a1f43bea4a2b3397ca2a09eef67a0b395232aadd4c>`_ with :ref:`strong`
@@ -28,6 +37,7 @@ Deprecated
 * Topologies
 
   * ``mpi_coloring`` |mdash| construct ``coloring`` objects directly, possibly with :ref:`strong` to access non-field data
+  * ``resize::policy`` and ``with_size::growth`` |mdash| use ``repartition::resize_with`` (which works with ``reserve`` for ragged/sparse mutators)
 
 * Logging
   
@@ -36,6 +46,12 @@ Deprecated
 New features
 ^^^^^^^^^^^^
 * Data
+
+  * Ragged/sparse mutators
+
+    * ``reserve`` moves data to allow row growth without allocation, or without arguments retains such movement.
+      Note that using it disables (deprecated) automatic resizing and generally invalidates the (deprecated) ``total`` and ``span`` in the ``ragged`` accessor.
+    * GPU tasks can use them (with the capacity from ``reserve`` only).
 
   * ``params_tag`` is a base class for user-defined classes that are a composition of task-parameter types (like field accessors).
   * ``arg_tag`` is a base class for user-defined classes that specifiy custom handling as a task argument.

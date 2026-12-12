@@ -336,9 +336,9 @@ private:
     p.send(visitor());
   }
 
-  template<typename T>
-  static void visit(data::detail::scalar_access<T> *& s) {
-    s->bind(processor_space_t<Proc>());
+  template<class T>
+  static void visit(data::detail::proc_bind<T> & p) {
+    p.t.bind(processor_space_t<Proc>());
   }
 
   template<class P>

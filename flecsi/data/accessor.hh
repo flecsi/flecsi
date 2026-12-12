@@ -277,29 +277,41 @@ struct ragged_accessor
     util::with_index_iterator<const ragged_accessor<T, P, OP>> {
   using base_type = typename ragged_accessor::accessor;
   using typename base_type::element_type;
-  using Offsets = accessor<dense, util::id, OP>;
+  using Offsets = typename field<T, ragged>::Offsets::template accessor1<OP>;
   using Offset = typename Offsets::value_type;
   using size_type = typename Offsets::size_type;
   using row = util::span<element_type>;
+  using vector = util::vector_ref<T>; // only for writable offsets
 
   /// Get the row at an index point.
   /// \return \c util::span
   KOKKOS_INLINE_FUNCTION row operator[](size_type i) const {
-    // Without an extra element, we must store one endpoint implicitly.
-    // Storing the end usefully ignores any overallocation.
-    return this->span().first(off(i)).subspan(i ? off(i - 1) : 0);
+    const auto [b, n] = off(i);
+    return get_base().span().subspan(b).first(n);
   }
   /// Return the number of rows.
   KOKKOS_INLINE_FUNCTION size_type size() const noexcept {
     return off.span().size();
   }
   /// Return the number of elements across all rows.
-  KOKKOS_INLINE_FUNCTION Offset total() const noexcept {
+  /// \warning Do not call if the rows have been unpacked by \c
+  ///   mutator::reserve.
+  /// \deprecated Sum row sizes if needed: noncontiguous storage will not
+  ///   keep this value up to date.
+  [[deprecated("sum row sizes")]] KOKKOS_INLINE_FUNCTION util::id
+  total() const noexcept {
     const auto s = off.span();
-    return s.empty() ? 0 : s.back();
+    if(s.empty())
+      return 0;
+    const Offset & o = s.back();
+    return o.start + o.size;
   }
 
   /// Get the elements without any row structure.
+  /// \warning Do not call if the rows have been unpacked by \c
+  ///   mutator::reserve.
+  /// \deprecated Use (the non-contiguous) \c std::ranges::join_view.
+  [[deprecated("use std::ranges::join_view")]]
   KOKKOS_INLINE_FUNCTION util::span<element_type> span() const {
     return get_base().span().first(total());
   }
@@ -314,7 +326,7 @@ struct ragged_accessor
   Offsets & get_offsets() {
     return off;
   }
-  const Offsets & get_offsets() const {
+  KOKKOS_INLINE_FUNCTION const Offsets & get_offsets() const {
     return off;
   }
   template<class F>
@@ -349,10 +361,19 @@ struct ragged_accessor
     // These do nothing on the caller side:
     if constexpr(privilege_discard(OP)) {
       const auto s = off.span();
-      std::fill(s.begin(), s.end(), 0);
+      std::fill(s.begin(), s.end(), Offset());
     }
     else
-      detail::construct<P>([this] { return span(); }, std::forward<F>(f));
+      detail::construct<P>(
+        [this] { return std::views::join(*this); }, std::forward<F>(f));
+  }
+
+  KOKKOS_INLINE_FUNCTION vector vec(size_type i) const {
+    auto & [b, n] = off[i];
+    std::span<T> s = get_base().span();
+    if(i < off.span().size() - 1)
+      s = s.first(off[i + 1].start);
+    return {s.subspan(b), n};
   }
 
 private:
@@ -366,8 +387,8 @@ struct accessor<ragged, T, P>
 /// Mutator for ragged fields.
 /// Sizes are \ref topo::repartition::resize "applied" before launching the
 /// task.  New sizes are \ref topo::with_size::growth "chosen" for the next
-/// task based on usage.
-/// Cannot be used in a GPU task.
+/// task based on usage except in a GPU task (or when \c reserve is used).
+/// This automatic resizing is \b deprecated.
 /// \tparam P if write-only, all rows are discarded
 template<class T, Privileges P>
 struct mutator<ragged, T, P>
@@ -386,141 +407,134 @@ struct mutator<ragged, T, P>
   using size_type = typename base_type::size_type;
 
 private:
-  struct Overflow {
-    // We repack eagerly, so buffer is empty if del is non-zero:
-    size_type del;
-    std::vector<detail::Bool::maybe<T>> buffer;
-  };
-
+  using Overflow = std::vector<detail::Bool::maybe<T>>;
   using TaskBuffer = std::vector<Overflow>;
 
   using base_row = typename base_type::row;
   using span_iterator = typename base_row::iterator; // T*
   using buffer_iterator = typename std::vector<T>::iterator;
 
-  // Simple wrapper for basic access to a row and its overflow buffer.
-  // Additionally provides a public interface for certain vector-like operations
-  // on the span.
-  struct raw_row {
-    using size_type = mutator::size_type;
-
-    base_row span;
-    Overflow * overflow;
-
-    T & operator[](size_type i) const noexcept {
-      assert(i < size() && "index out of range");
-      if(i < span.size())
-        return span[i];
-      return overflow->buffer[i - span.size()];
-    }
-
-    size_type size() const noexcept {
-      return active_size() + overflow->buffer.size();
-    }
-
-    auto active_end() const noexcept {
-      return span.end() - overflow->del;
-    }
-
-    auto active_size() const noexcept {
-      return span.size() - overflow->del;
-    }
-
-  }; // struct raw_row
-
 public:
   /// A row handle.
+  /// \note In a GPU task or when \c mutator::reserve has been used, the
+  ///   behavior of exceeding the \c capacity() established then is undefined.
+  ///   It is \b deprecated that rows automatically allocate memory otherwise.
   /// \warning Unlike for \c std::vector, there is no guarantee of contiguity
   ///   between memory locations.
-  struct row : util::with_index_iterator<const row>, private raw_row {
+  struct row : util::with_index_iterator<const row> {
     using value_type = T;
-    using typename raw_row::size_type;
+    using size_type = mutator::size_type;
     using difference_type = typename base_row::difference_type;
     using typename row::with_index_iterator::iterator;
 
-    row(const raw_row & r) : raw_row(r) {}
+    KOKKOS_INLINE_FUNCTION row(base_type::vector v, Overflow * o)
+      : vec(v), overflow(o) {}
 
     /// \name std::vector operations
     /// \{
 
     /// <a></a>
-    void assign(size_type count, const T & value) const {
+    KOKKOS_INLINE_FUNCTION void assign(size_type count, const T & value) const {
       clear();
       resize(count, value);
     }
 
     template<class I, class = std::enable_if_t<!std::is_integral_v<I>>>
-    void assign(I first, I last) const {
+    KOKKOS_INLINE_FUNCTION void assign(I first, I last) const {
       clear();
       insert(this->begin(), first, last);
     }
 
-    void assign(std::initializer_list<T> ilist) const {
+    KOKKOS_INLINE_FUNCTION void assign(std::initializer_list<T> ilist) const {
       assign(ilist.begin(), ilist.end());
     }
 
-    using raw_row::operator[];
-
-    T & front() const noexcept {
+    KOKKOS_INLINE_FUNCTION T & operator[](size_type i) const noexcept {
+      assert(i < size() && "index out of range");
+#ifndef FLECSI_DEVICE_CODE
+      const auto n = vec.size();
+      if(i >= n)
+        return (*overflow)[i - n];
+#endif
+      return vec[i];
+    }
+    KOKKOS_INLINE_FUNCTION T & front() const noexcept {
       assert(size() > 0 && "cannot access the front of an empty row");
       return *this->begin();
     }
 
-    T & back() const noexcept {
+    KOKKOS_INLINE_FUNCTION T & back() const noexcept {
       assert(size() > 0 && "cannot access the back of an empty row");
       return this->end()[-1];
     }
 
-    using raw_row::size;
-
-    [[nodiscard]] bool empty() const noexcept {
+    KOKKOS_INLINE_FUNCTION size_type size() const noexcept {
+      return vec.size() + over_then<over_size>();
+    }
+    [[nodiscard]] KOKKOS_INLINE_FUNCTION bool empty() const noexcept {
       return this->size() == 0;
     }
 
-    size_type max_size() const noexcept {
-      // C++26's std::saturating_cast:
-      return std::clamp(overflow->buffer.max_size(),
-        {},
-        {std::numeric_limits<util::id>::max()});
+    KOKKOS_INLINE_FUNCTION size_type max_size() const noexcept {
+      return over_then<over_max>(capacity());
     }
 
-    size_type capacity() const noexcept {
-      return span.size() + overflow->buffer.capacity();
+    KOKKOS_INLINE_FUNCTION size_type capacity() const noexcept {
+      return vec.capacity() + over_then<over_cap>();
     }
 
-    void reserve(size_type n) const {
-      if(n > span.size()) {
-        overflow->buffer.reserve(n - span.size());
+    /// \deprecated Use \c mutator::reserve.
+    [[deprecated("use mutator::reserve")]]
+    KOKKOS_INLINE_FUNCTION void reserve(size_type n) const {
+      if(n > vec.capacity()) {
+#ifdef FLECSI_DEVICE_CODE
+        assert(false);
+#else
+        overflow->reserve(n - vec.capacity());
+#endif
       }
     }
 
-    void shrink_to_fit() const {
-      // The span is always "shrunk to fit"
-      overflow->buffer.shrink_to_fit();
+    /// \deprecated Do nothing (when using \c mutator::reserve).
+    [[deprecated("use mutator::reserve and omit call")]]
+    KOKKOS_INLINE_FUNCTION void shrink_to_fit() const {
+      vec.shrink_to_fit(); // no-op
+#ifndef FLECSI_DEVICE_CODE
+      if(overflow)
+        overflow->shrink_to_fit();
+#endif
     }
 
-    void clear() const noexcept {
+    KOKKOS_INLINE_FUNCTION void clear() const noexcept {
       erase(this->begin(), this->end());
     }
 
-    iterator insert(iterator pos, const T & value) const {
+    KOKKOS_INLINE_FUNCTION iterator insert(iterator pos,
+      const T & value) const {
       return emplace(pos, value);
     }
 
-    iterator insert(iterator pos, T && value) const {
+    KOKKOS_INLINE_FUNCTION iterator insert(iterator pos, T && value) const {
       return emplace(pos, std::move(value));
     }
 
-    iterator insert(iterator pos, size_type count, const T & value) const {
+    KOKKOS_INLINE_FUNCTION iterator insert(iterator pos,
+      size_type count,
+      const T & value) const {
       assert(pos <= this->end() && "cannot insert beyond end of the row");
       auto const middle = this->end();
       { // scope to unwind push_back calls if we fail partway through
         auto guard = get_exception_guard();
-        size_type const scount = std::min(count, overflow->del);
+        size_type const scount =
+          std::min<size_type>(count, vec.capacity() - vec.size());
         size_type const bcount = count - scount;
-        std::uninitialized_fill_n(active_end(), scount, value);
-        overflow->del -= scount;
-        overflow->buffer.insert(overflow->buffer.end(), bcount, value);
+        vec.insert(vec.end(), scount, value);
+        if(bcount)
+#ifdef FLECSI_DEVICE_CODE
+          assert(false);
+#else
+          overflow->insert(overflow->end(), bcount, value);
+#endif
         guard.reset = false;
       } // end of unwinding scope
       std::rotate(pos, middle, this->end());
@@ -528,27 +542,34 @@ public:
     }
 
     template<class I, class = std::enable_if_t<!std::is_integral_v<I>>>
-    iterator insert(iterator pos, I first, I last) const {
+    KOKKOS_INLINE_FUNCTION iterator insert(iterator pos,
+      I first,
+      I last) const {
       assert(pos <= this->end() && "cannot insert beyond end of the row");
       auto const middle = this->end();
       { // scope to unwind push_back calls if we fail partway through
         auto guard = get_exception_guard();
-        for(; (first != last) && (overflow->del > 0); ++first) {
-          emplace_back_span(*first);
-        }
-        overflow->buffer.insert(overflow->buffer.end(), first, last);
+        for(; first != last && vec.size() < vec.capacity(); ++first)
+          vec.push_back(*first);
+        if(first != last)
+#ifdef FLECSI_DEVICE_CODE
+          assert(false);
+#else
+          overflow->insert(overflow->end(), first, last);
+#endif
         guard.reset = false;
       } // end of unwinding scope
       std::rotate(pos, middle, this->end());
       return pos;
     }
 
-    iterator insert(iterator pos, std::initializer_list<T> ilist) const {
+    KOKKOS_INLINE_FUNCTION iterator insert(iterator pos,
+      std::initializer_list<T> ilist) const {
       return insert(pos, ilist.begin(), ilist.end());
     }
 
     template<class... AA>
-    iterator emplace(iterator pos, AA &&... aa) const {
+    KOKKOS_INLINE_FUNCTION iterator emplace(iterator pos, AA &&... aa) const {
       assert(pos <= this->end() && "cannot insert beyond end of the row");
       auto const middle = this->end();
       emplace_back(std::forward<AA>(aa)...);
@@ -556,67 +577,71 @@ public:
       return pos;
     }
 
-    iterator erase(iterator pos) const noexcept {
+    KOKKOS_INLINE_FUNCTION iterator erase(iterator pos) const noexcept {
       return erase(pos, pos + 1);
     }
 
-    iterator erase(iterator first, iterator last) const noexcept {
+    KOKKOS_INLINE_FUNCTION iterator erase(iterator first,
+      iterator last) const noexcept {
       assert(first <= last && "range reversed");
       assert(
         last.index() <= size() && "cannot erase beyond the end of the row");
-      if(first.index() >= span.size()) {
+      if(!overflow)
+        vec.erase(span_iter(first), span_iter(last));
+#ifndef FLECSI_DEVICE_CODE
+      else if(first.index() >= vec.capacity()) {
         // entirely in buffer
-        overflow->buffer.erase(buffer_iter(first), buffer_iter(last));
+        overflow->erase(buffer_iter(first), buffer_iter(last));
       }
       else if(first != last) { // first std::move would fail
-        bool const erase_buffer = (last.index() >= span.size());
+        bool const erase_buffer = last.index() >= vec.capacity();
         auto const sfirst = span_iter(first);
-        auto const slast = erase_buffer ? span.end() : span_iter(last);
+        auto const slast = erase_buffer ? vec.end() : span_iter(last);
         size_type const span_erase_count = slast - sfirst;
-        auto const new_end = active_end() - span_erase_count;
+        auto const new_end = vec.end() - span_erase_count;
         auto const transfer_first =
-          erase_buffer ? buffer_iter(last) : overflow->buffer.begin();
+          erase_buffer ? buffer_iter(last) : overflow->begin();
         size_type const transfer_count = std::min<size_type>(
-          span_erase_count, overflow->buffer.end() - transfer_first);
+          span_erase_count, overflow->end() - transfer_first);
         auto const transfer_last = transfer_first + transfer_count;
-        std::move(slast, active_end(), sfirst);
+        std::move(slast, vec.end(), sfirst);
         std::move(transfer_first, transfer_last, new_end);
-        std::destroy(new_end + transfer_count, active_end());
-        overflow->del += span_erase_count - transfer_count;
-        overflow->buffer.erase(overflow->buffer.begin(), transfer_last);
+        vec.erase(new_end + transfer_count, vec.end());
+        overflow->erase(overflow->begin(), transfer_last);
       }
+#endif
       return first;
     }
 
-    void push_back(const T & t) const {
+    KOKKOS_INLINE_FUNCTION void push_back(const T & t) const {
       emplace_back(t);
     }
 
-    void push_back(T && t) const {
+    KOKKOS_INLINE_FUNCTION void push_back(T && t) const {
       emplace_back(std::move(t));
     }
 
     template<class... AA>
-    T & emplace_back(AA &&... aa) const {
-      if(overflow->del > 0) {
-        emplace_back_span(std::forward<AA>(aa)...);
-      }
-      else {
-        // case 2: append to buffer
-        overflow->buffer.emplace_back(std::forward<AA>(aa)...);
-      }
-      return back();
+    KOKKOS_INLINE_FUNCTION T & emplace_back(AA &&... aa) const {
+      const auto f = [&](auto & x) -> T & {
+        return x.emplace_back(std::forward<AA>(aa)...);
+      };
+      return
+#ifndef FLECSI_DEVICE_CODE
+        vec.size() >= vec.capacity() ? f(*overflow) :
+#endif
+                                     f(vec);
     }
 
-    void pop_back() const noexcept {
+    KOKKOS_INLINE_FUNCTION void pop_back() const noexcept {
       erase(this->end() - 1);
     }
 
-    void resize(size_type count) const {
+    KOKKOS_INLINE_FUNCTION void resize(size_type count) const {
       resize_(count);
     }
 
-    void resize(size_type count, const T & value) const {
+    KOKKOS_INLINE_FUNCTION void resize(size_type count, const T & value) const {
       resize_(count, value);
     }
     /// \}
@@ -624,11 +649,6 @@ public:
     // No swap: it would swap the handles, not the contents
 
   private:
-    using raw_row::active_end;
-    using raw_row::active_size;
-    using raw_row::overflow;
-    using raw_row::span;
-
     // Allows us to unwind any appends if an exception occurs, without using
     // try/catch blocks (which aren't allowed on GPUs).
     struct exception_guard {
@@ -642,36 +662,30 @@ public:
       }
     };
 
-    auto get_exception_guard() const {
+    KOKKOS_INLINE_FUNCTION auto get_exception_guard() const {
       return exception_guard{*this, size()};
     }
 
     /// Translates a row::iterator to a span iterator.  Changes the type from
     /// row::iterator to the iterator type expected by the span.
-    auto span_iter(iterator iter) const noexcept {
-      assert(iter.index() < span.size());
-      return span.begin() + iter.index();
+    KOKKOS_INLINE_FUNCTION auto span_iter(iterator iter) const noexcept {
+      assert(iter.index() <= vec.capacity());
+      return vec.begin() + iter.index();
     }
 
     /// Translates a row::iterator to a buffer iterator.  Changes the type from
     /// row::iterator to the iterator type expected by the buffer, and shifts
-    /// by span.size() to account for the fact that some elements are in the
+    /// by vec.capacity() to account for the fact that some elements are in the
     /// span instead of the buffer.
     auto buffer_iter(iterator iter) const noexcept {
-      assert(iter.index() >= span.size());
-      return overflow->buffer.begin() + (iter.index() - span.size());
-    }
-
-    template<class... AA>
-    void emplace_back_span(AA &&... aa) const {
-      assert(overflow->del > 0 && "no space to add new elements");
-      new(&*active_end()) T(std::forward<AA>(aa)...);
-      --overflow->del;
+      assert(iter.index() >= vec.capacity());
+      return overflow->begin() + (iter.index() - vec.capacity());
     }
 
     // We know this is only ever called with no arguments or `T const &`
     template<class... AA>
-    void resize_(size_type count, AA const &... aa) const {
+    KOKKOS_INLINE_FUNCTION void resize_(size_type count,
+      AA const &... aa) const {
       static_assert(
         sizeof...(AA) <= 1, "resize_ can take only 0 or 1 arguments");
       if(count < size()) {
@@ -679,31 +693,147 @@ public:
       }
       else {
         auto guard = get_exception_guard();
-        std::size_t num_add = count - size();
-        for(; (overflow->del > 0) && (num_add > 0); --num_add) {
-          emplace_back_span(aa...);
-        }
-        overflow->buffer.resize(overflow->buffer.size() + num_add, aa...);
+        count -= size();
+        const size_type vadd =
+          std::min<size_type>(count, vec.capacity() - vec.size());
+        vec.resize(vec.size() + vadd, aa...);
+#ifdef FLECSI_DEVICE_CODE
+        assert(count == vadd);
+#else
+        overflow->resize(overflow->size() + count - vadd, aa...);
+#endif
         guard.reset = false;
       }
     }
 
+    template<size_type F(const Overflow &)>
+    KOKKOS_INLINE_FUNCTION size_type over_then(size_type def = {}) const {
+      return
+#ifndef FLECSI_DEVICE_CODE
+        overflow ? F(*overflow) :
+#endif
+                 def;
+    }
+    static size_type over_size(const Overflow & o) {
+      return o.size();
+    }
+    static size_type over_max(const Overflow & o) {
+      // C++26's std::saturating_cast:
+      return std::clamp(
+        o.max_size(), {}, {std::numeric_limits<util::id>::max()});
+    }
+    static size_type over_cap(const Overflow & o) {
+      return o.capacity();
+    }
+
+  private:
+    // Even if !!overflow, *overflow is empty if vec has unused capacity.
+    base_type::vector vec;
+    Overflow * overflow;
   }; // struct row
 
   explicit mutator(const topo::resize::policy & p) : grow(p) {}
   ~mutator() {
     // Avoid needing a back pointer for a custom destructor:
-    if(over.use_count() == 1)
+    if(over.use_count() == 1 && !over->empty())
       commit();
   }
 
   /// Get the row at an index point.
-  row operator[](size_type i) const {
-    return raw_get(i);
+  KOKKOS_INLINE_FUNCTION row operator[](size_type i) const {
+    return {acc.vec(i),
+#ifndef FLECSI_DEVICE_CODE
+      !over->empty() ? &(*over)[i] :
+#endif
+                     nullptr};
   }
   /// Get the number of rows.
-  size_type size() const noexcept {
+  KOKKOS_INLINE_FUNCTION size_type size() const noexcept {
     return acc.size();
+  }
+
+  /// Launch kernels to move each row within the storage to allow growth.
+  /// Also call <code>reserve()</code>.
+  /// \param ex <code>\ref executor</code>
+  /// \param dest beginning of each row (increasing, from 0),
+  ///   accessible to \a ex
+  /// \attention In the current implementation, this operation is very
+  ///   expensive if a significant fraction of the previously free space used
+  ///   follows any one row (_e.g._, the last in a packed configuration).
+  /// \warning \c ragged_accessor::span and \c ragged_accessor::total must not
+  ///   be used if the rows are not packed.
+  void reserve(auto ex, std::span<util::id> dest) const {
+    if(dest.size() != size())
+      flog_fatal(dest.size() << " positions for " << size() << " rows");
+    const auto iv = util::indices(size());
+    auto & acc = this->acc; // shadow for capture
+    ex.forall(i, iv) {
+      const util::id r = acc.size();
+      const auto off = acc.get_offsets().span();
+      const auto p0 = acc.get_base().span().begin();
+      const auto d0 = dest.begin();
+      const auto invert = [&](util::id p, util::id b, util::id e) {
+        const util::id i = std::upper_bound(d0 + b, d0 + e, p) - d0 - 1;
+        return std::make_pair(i, p - dest[i]);
+      };
+      const auto v = acc.vec(i);
+      assert(i || !dest[i]);
+      assert(dest[i] + v.size() <=
+             (i < r - 1 ? dest[i + 1] : acc.get_base().span().size()));
+      util::id p = v.end() - p0, e = v.begin() + v.capacity() - p0;
+      auto [di, dj] = invert(p, 0, r);
+      auto doff = off.begin() + di;
+      while(p < e) {
+        if(dj < doff->size) { // implies the first value of f below
+          util::id mi = di, m = p++, f = doff->start + dj++;
+          new(&p0[m]) T(std::move(p0[f]));
+          while(true) {
+            m = f;
+            const auto [i2, j2] = invert(m,
+              m >= dest[mi] ? mi : 0,
+              [&, up = mi + 1] { return up < r && m < dest[up] ? up : r; }());
+            mi = i2;
+            const auto [b, n] = off[i2];
+            if(j2 >= n)
+              break;
+            f = b + j2;
+            p0[m] = std::move(p0[f]);
+          }
+          p0[m].~T();
+        }
+        else if(++di == r)
+          break;
+        else {
+          p = dest[di];
+          dj = 0;
+          ++doff;
+        }
+      }
+    };
+    ex.forall(i, iv) {
+      acc.get_offsets()[i].start = dest[i];
+    };
+    reserve();
+  }
+  /// Disable the deprecated features of per-row allocation, packing upon task
+  /// completion, and automatic resizing of element storage based on usage.
+  /// Use in a non-GPU task that does not need to relocate rows to retain
+  /// the layout created by doing so previously.
+  /// \note The rows must not have been extended by this \c mutator.
+  void reserve() const {
+    for([[maybe_unused]] auto & o : *over)
+      assert(o.empty());
+    over->clear(); // shared with any copies
+  }
+  void maybe_reserve() const { // preserve any layout exploded by the user
+    bool gap = false;
+    for(auto r : *this) {
+      if(gap) {
+        reserve();
+        break;
+      }
+      gap = r.size() < r.capacity();
+    }
   }
 
   base_type & get_base() {
@@ -720,13 +850,20 @@ public:
   }
   template<class F>
   void send(F && f) {
-    detail::require_host(f);
     detail::require_epilog(f);
     f(get_base(), util::identity());
     std::forward<F>(f)(
       get_size(), [](const auto & r) { return r.get_elements().sizes(); });
-    if(size()) // no-op on caller side
-      over = std::make_shared<TaskBuffer>(size());
+    detail::proc_bind b{*this};
+    f(b, [](auto &) { return nullptr; });
+  }
+  void bind(auto s) { // from the exec machinery
+    const auto n = acc.get_base().span().size(); // for capture
+    s.executor().forall(sr, sz.get_base().span()) {
+      sr = {n}; // default, trivial resizing information
+    };
+    over = std::make_shared<TaskBuffer>(
+      std::is_same_v<decltype(s), exec::gpu> ? 0 : size());
   }
 
 private:
@@ -743,27 +880,25 @@ private:
    */
   void commit() const {
     const auto all = acc.get_base().span(); // the raw layout as a span
+    auto & off = acc.get_offsets();
     const size_type num_rows = size();
     // Compute new endpoints
-    std::vector<size_type> new_endpoints;
+    std::vector<util::id> new_endpoints;
     new_endpoints.reserve(num_rows);
     {
       size_type end = 0;
       for(size_type irow{0}; irow < num_rows; ++irow) {
-        new_endpoints.push_back(end += raw_get(irow).size());
+        new_endpoints.push_back(end += (*this)[irow].size());
       }
       assert(end <= all.size() &&
              "Not enough storage to commit changes for ragged mutator.");
+      // Set new size for later resizing of backing storage
+      sz = grow(end, all.size());
     }
-    // Get old endpoints
-    auto & old_endpoints = acc.get_offsets();
     // I keep getting off-by-one errors due to the structure of the endpoints
     // arrays, so wrap them
     auto new_offsets = [&new_endpoints](size_type const irow) {
       return irow == 0 ? 0 : new_endpoints[irow - 1];
-    };
-    auto old_offsets = [&old_endpoints](size_type const irow) {
-      return irow == 0 ? 0 : old_endpoints[irow - 1];
     };
     // Define row shift operations
     auto shift_row = [&all](auto const old_offset,
@@ -792,15 +927,12 @@ private:
     // for the moment)
     for(size_type irow{0}; irow < num_rows; /*advancement handled below*/) {
       auto const new_offset = new_offsets(irow);
-      auto const old_offset = old_offsets(irow);
+      const auto old_offset = off[irow].start;
       if(new_offset == old_offset) { // This row stays put
         ++irow;
       }
       else if(new_offset < old_offset) { // This row shifts left
-        shift_row(old_offset,
-          raw_get(irow).active_size(),
-          new_offset,
-          std::true_type());
+        shift_row(old_offset, off[irow].size, new_offset, std::true_type());
         ++irow;
       }
       else { // This row begins a shift-right block
@@ -810,14 +942,12 @@ private:
         //    happen.
         size_type irow_end{irow};
         while((++irow_end < num_rows) &&
-              (new_offsets(irow_end) > old_offsets(irow_end)))
+              new_offsets(irow_end) > off[irow_end].start)
           ;
         // Shift
         for(size_type j{irow_end - 1}; j >= irow; --j) {
-          shift_row(old_offsets(j),
-            raw_get(j).active_size(),
-            new_offsets(j),
-            std::false_type());
+          const auto [b, n] = off[j];
+          shift_row(b, n, new_offsets(j), std::false_type());
         }
         // Advance to the next non-shift-right row
         irow = irow_end;
@@ -826,28 +956,24 @@ private:
     // Store buffers
     for(size_type irow{0}; irow < num_rows; ++irow) {
       auto & overflow = (*over)[irow];
-      std::uninitialized_move(overflow.buffer.begin(),
-        overflow.buffer.end(),
-        all.begin() + (new_offsets(irow + 1) - overflow.buffer.size()));
-      overflow.buffer.clear();
-      overflow.del = 0;
+      auto & [b, n] = off[irow];
+      std::uninitialized_move(overflow.begin(),
+        overflow.end(),
+        all.begin() + (new_endpoints[irow] - overflow.size()));
+      b = new_offsets(irow);
+      n += overflow.size();
+      overflow.clear();
     }
-    // Update endpoints
-    std::copy(
-      new_endpoints.begin(), new_endpoints.end(), old_endpoints.span().begin());
-    // Set new size for later resizing of backing storage
-    sz = grow(acc.total(), all.size());
   } // commit()
-
-  raw_row raw_get(size_type i) const {
-    return {get_base()[i], &(*over)[i]};
-  }
 
   base_type acc;
   topo::resize::Field::accessor<wo> sz;
   topo::resize::policy grow;
   // We must be copyable (in the empty state) to support multiple point tasks;
   // using reference semantics generally then avoids surprise.
+  // Kokkos does not actually copy or destroy a functor on the device, nor
+  // does it enforce trivial copyability/destructibility for a functor, so we
+  // can include non-trivial members that we simply do not use on the device.
   std::shared_ptr<TaskBuffer> over;
 }; // struct mutator<ragged, T, P>
 
@@ -912,7 +1038,6 @@ public:
 };
 
 /// Mutator for sparse fields.
-/// Cannot be used in a GPU task.
 /// \tparam P if write-only, all rows are discarded
 template<class T, Privileges P>
 struct mutator<sparse, T, P>
@@ -933,6 +1058,8 @@ public:
   /// The implementation is similar to \c std::flat_map from C++23.
   /// Insertion and deletion of elements are thus most efficient for the
   /// largest key values.
+  /// \note In a GPU task or when \c mutator::reserve has been used, the
+  ///   behavior of exceeding the capacity established then is undefined.
   struct row {
     using key_type = typename Field::key_type;
     using value_type = typename base_row::value_type;
@@ -950,41 +1077,41 @@ public:
       // We could easily implement random access, but std::map doesn't.
       using iterator_category = std::bidirectional_iterator_tag;
 
-      iterator(base_iterator i = {}) : i(i) {}
+      KOKKOS_INLINE_FUNCTION iterator(base_iterator i = {}) : i(i) {}
 
       /// Get an element.
       /// \return a pair of references
-      value_type operator*() const {
+      KOKKOS_INLINE_FUNCTION value_type operator*() const {
         return {i->first, i->second};
       }
 
-      iterator & operator++() {
+      KOKKOS_INLINE_FUNCTION iterator & operator++() {
         ++i;
         return *this;
       }
-      iterator operator++(int) {
+      KOKKOS_INLINE_FUNCTION iterator operator++(int) {
         iterator ret = *this;
         ++*this;
         return ret;
       }
-      iterator & operator--() {
+      KOKKOS_INLINE_FUNCTION iterator & operator--() {
         --i;
         return *this;
       }
-      iterator operator--(int) {
+      KOKKOS_INLINE_FUNCTION iterator operator--(int) {
         iterator ret = *this;
         --*this;
         return ret;
       }
 
-      bool operator==(const iterator & o) const {
+      KOKKOS_INLINE_FUNCTION bool operator==(const iterator & o) const {
         return i == o.i;
       }
-      bool operator!=(const iterator & o) const {
+      KOKKOS_INLINE_FUNCTION bool operator!=(const iterator & o) const {
         return i != o.i;
       }
 
-      base_iterator get_base() const {
+      KOKKOS_INLINE_FUNCTION base_iterator get_base() const {
         return i;
       }
 
@@ -992,37 +1119,38 @@ public:
       base_iterator i;
     };
 
-    row(base_row r) : r(r) {}
+    KOKKOS_INLINE_FUNCTION row(base_row r) : r(r) {}
 
     /// \name std::map operations
     /// \{
 
     /// <a></a>
-    T & operator[](key_type c) const {
+    KOKKOS_INLINE_FUNCTION T & operator[](key_type c) const {
       return try_emplace(c).first->second;
     }
 
-    iterator begin() const noexcept {
+    KOKKOS_INLINE_FUNCTION iterator begin() const noexcept {
       return r.begin();
     }
-    iterator end() const noexcept {
+    KOKKOS_INLINE_FUNCTION iterator end() const noexcept {
       return r.end();
     }
 
-    [[nodiscard]] bool empty() const noexcept {
+    [[nodiscard]] KOKKOS_INLINE_FUNCTION bool empty() const noexcept {
       return r.empty();
     }
-    size_type size() const noexcept {
+    KOKKOS_INLINE_FUNCTION size_type size() const noexcept {
       return r.size();
     }
-    size_type max_size() const noexcept {
+    KOKKOS_INLINE_FUNCTION size_type max_size() const noexcept {
       return r.max_size();
     }
 
-    void clear() const noexcept {
+    KOKKOS_INLINE_FUNCTION void clear() const noexcept {
       r.clear();
     }
-    std::pair<iterator, bool> insert(const value_type & p) const {
+    KOKKOS_INLINE_FUNCTION std::pair<iterator, bool> insert(
+      const value_type & p) const {
       auto [i, hit] = lookup(p.first);
       if(!hit)
         i = r.insert(i, p); // assignment is no-op
@@ -1030,15 +1158,17 @@ public:
     }
     // TODO: insert(U&&), insert(value_type&&)
     template<class I>
-    void insert(I a, I b) const {
+    KOKKOS_INLINE_FUNCTION void insert(I a, I b) const {
       for(; a != b; ++a)
         insert(*a);
     }
-    void insert(std::initializer_list<value_type> l) const {
+    KOKKOS_INLINE_FUNCTION void insert(
+      std::initializer_list<value_type> l) const {
       insert(l.begin(), l.end());
     }
     template<class U>
-    std::pair<iterator, bool> insert_or_assign(key_type c, U && u) const {
+    KOKKOS_INLINE_FUNCTION std::pair<iterator, bool>
+    insert_or_assign(key_type c, U && u) const {
       auto [i, hit] = lookup(c);
       if(hit)
         i->second = std::forward<U>(u);
@@ -1048,7 +1178,8 @@ public:
     }
     // We don't support emplace since we can't avoid moving the result.
     template<class... AA>
-    std::pair<iterator, bool> try_emplace(key_type c, AA &&... aa) const {
+    KOKKOS_INLINE_FUNCTION std::pair<iterator, bool> try_emplace(key_type c,
+      AA &&... aa) const {
       auto [i, hit] = lookup(c);
       if(!hit)
         i = r.insert(i,
@@ -1059,13 +1190,13 @@ public:
       return {i, !hit};
     }
 
-    iterator erase(iterator i) const {
+    KOKKOS_INLINE_FUNCTION iterator erase(iterator i) const {
       return r.erase(i.get_base());
     }
-    iterator erase(iterator i, iterator j) const {
+    KOKKOS_INLINE_FUNCTION iterator erase(iterator i, iterator j) const {
       return r.erase(i.get_base(), j.get_base());
     }
-    size_type erase(key_type c) const {
+    KOKKOS_INLINE_FUNCTION size_type erase(key_type c) const {
       const auto [i, hit] = lookup(c);
       if(hit)
         r.erase(i);
@@ -1073,32 +1204,34 @@ public:
     }
     // No swap: it would swap the handles, not the contents
 
-    size_type count(key_type c) const {
+    KOKKOS_INLINE_FUNCTION size_type count(key_type c) const {
       return lookup(c).second;
     }
-    iterator find(key_type c) const {
+    KOKKOS_INLINE_FUNCTION iterator find(key_type c) const {
       const auto [i, hit] = lookup(c);
       return hit ? i : end();
     }
-    std::pair<iterator, iterator> equal_range(key_type c) const {
+    KOKKOS_INLINE_FUNCTION std::pair<iterator, iterator> equal_range(
+      key_type c) const {
       const auto [i, hit] = lookup(c);
       return {i, i + hit};
     }
-    iterator lower_bound(key_type c) const {
+    KOKKOS_INLINE_FUNCTION iterator lower_bound(key_type c) const {
       return lower(c);
     }
-    iterator upper_bound(key_type c) const {
+    KOKKOS_INLINE_FUNCTION iterator upper_bound(key_type c) const {
       const auto [i, hit] = lookup(c);
       return i + hit;
     }
     /// \}
 
   private:
-    base_iterator lower(key_type c) const {
+    KOKKOS_INLINE_FUNCTION base_iterator lower(key_type c) const {
       return std::partition_point(
         r.begin(), r.end(), [c](const value_type & v) { return v.first < c; });
     }
-    std::pair<base_iterator, bool> lookup(key_type c) const {
+    KOKKOS_INLINE_FUNCTION std::pair<base_iterator, bool> lookup(
+      key_type c) const {
       const auto i = lower(c);
       return {i, i != r.end() && i->first == c};
     }
@@ -1109,18 +1242,28 @@ public:
   mutator(const base_type & b) : rag(b) {}
 
   /// Get the row at an index point.
-  row operator[](size_type i) const {
+  KOKKOS_INLINE_FUNCTION row operator[](size_type i) const {
     return get_base()[i];
   }
   /// Get the number of rows.
-  size_type size() const noexcept {
+  KOKKOS_INLINE_FUNCTION size_type size() const noexcept {
     return rag.size();
+  }
+  /// Move rows to allow growth.
+  /// \see The \c ragged mutator function.
+  void reserve(auto ex, std::span<util::id> dest) const {
+    rag.reserve(ex, dest);
+  }
+  /// Disable deprecated allocation features.
+  /// \see The \c ragged mutator function.
+  void reserve() const {
+    rag.reserve();
   }
 
   base_type & get_base() {
     return rag;
   }
-  const base_type & get_base() const {
+  KOKKOS_INLINE_FUNCTION const base_type & get_base() const {
     return rag;
   }
   template<class F>
@@ -1424,8 +1567,8 @@ struct scalar_access : send_tag {
     typename field<T, single>::template accessor<ro> acc;
     f(acc, util::identity());
     if((device = acc.data())) {
-      auto dummy = this;
-      std::forward<Func>(f)(dummy, [](auto &) { return nullptr; });
+      detail::proc_bind b{*this};
+      std::forward<Func>(f)(b, [](auto &) { return nullptr; });
     }
   }
 

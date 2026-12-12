@@ -209,7 +209,7 @@ private:
     });
 
     // Synchronous, so guarantees the completion of the above tasks:
-    s.execute<idx_itvls>(c1, intervals, pointers, cg, sh, grp, blk);
+    s.execute<idx_itvls>(exec::on, c1, intervals, pointers, cg, sh, grp, blk);
 
     return {s,
       *this,
