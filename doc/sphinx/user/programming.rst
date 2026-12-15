@@ -39,7 +39,7 @@ Synchronous Tasks
 ^^^^^^^^^^^^^^^^^
 The caller of any task can immediately call ``wait`` on its future (with known performance costs), but if it is known statically that the caller will wait it is possible to initialize task parameters directly from task arguments (even though they might be temporary objects).
 Certain copies can thus be avoided without the syntactic overhead of using pointers.
-Furthermore, a synchronous task can accept references to non-movable types, but only if they bind directly to the arguments (without a user-defined conversion, in the current implementation).
+Furthermore, a synchronous task can accept references to non-movable types, but only if they bind directly to the arguments.
 
 MPI Groups
 ^^^^^^^^^^
