@@ -202,6 +202,7 @@ public:
                  values.
     @param check An optional, user-defined predicate to validate the option
                  passed by the user.
+    \deprecated Use the overload without \p count.
    */
   template<class F = decltype((default_check))>
   program_option(const char * name,
@@ -221,6 +222,20 @@ public:
     c::hidden_options().add(option);
     c::option_checks().try_emplace(name, true, wrap(std::forward<F>(check)));
   } // program_options
+
+  /*!
+    Construct a positional program option.
+
+    @param name  The name for the positional option.
+    @param help  The help message for the option.
+    @param check An optional, user-defined predicate to validate the option
+                 passed by the user.
+   */
+  template<class F = decltype((default_check))>
+  program_option(const char * name,
+    const char * help,
+    F && check = default_check)
+    : program_option(name, help, 1, std::forward<F>(check)) {}
 
   /// Get the value, which must exist.
   ValueType value() const {

@@ -20,6 +20,10 @@ Changes in v2.5.0
 
 Deprecated
 ^^^^^^^^^^
+* Runtime
+
+  * ``count`` parameter to (positional) ``program_option`` constructor |mdash| omit; it has never worked except as 1
+
 * Data
 
   * Ragged/sparse mutators
@@ -45,6 +49,10 @@ Deprecated
 
 New features
 ^^^^^^^^^^^^
+* Runtime
+
+  * A positional ``program_option`` can be constructed without a ``count``.
+
 * Data
 
   * Ragged/sparse mutators
