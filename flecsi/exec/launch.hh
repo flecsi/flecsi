@@ -20,7 +20,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
-#include <variant> // monostate
+#include <variant>
 
 namespace flecsi {
 namespace exec {
@@ -418,8 +418,8 @@ using is_mapping = std::is_same<T, mapping::point>;
 // #5 and #4 from #3.  For synchronous tasks, #4 is identical to #5;
 // #3 is simply #2 or else the type of a
 // "temporary" to which to bind a reference.
-// That situation can arise for an element type of a vector
-// or tuple, in which case #3 is a vector/tuple of the result(s).
+// That situation can arise for an element type of a optional, variant, tuple,
+// or vector, in which case #3 is the same kind containing the result(s).
 
 template<class P, class A>
 struct replaced {
