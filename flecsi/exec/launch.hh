@@ -335,15 +335,6 @@ namespace exec {
 /// Declare a task parameter as a \c point to use it.
 /// \note In the current implementation, the only usable function is \c block.
 struct mapping : data::convert_tag {
-  /// Identifies the point tasks on one process.
-  /// A task using one must also use a \c group or \c comm to establish the
-  /// meaning of ranks chosen; it may nonetheless have any number of point
-  /// tasks (so task parameters must be copyable).
-  /// \warning If there is more than one point task on a process, their
-  ///   mutable pointer and reference parameters alias and their MPI
-  ///   communicators are shared.
-  /// \remark A task with only a \c comm::ref and \c point as parameters will
-  ///   have zero point tasks for want of constraints.
   struct point;
 
   /// Return an object that assigns contiguous sets of point tasks.
@@ -1060,6 +1051,15 @@ struct on_t : data::convert_tag {};
 /// parameter.
 inline constexpr on_t on;
 
+/// Identifies the point tasks on one process.
+/// A task using one must also use a \c group or \c comm to establish the
+/// meaning of ranks chosen; it may nonetheless have any number of point tasks
+/// (so task parameters must be copyable).
+/// \warning If there is more than one point task on a process, their mutable
+///   pointer and reference parameters alias and their MPI communicators are
+///   shared.
+/// \remark A task with only a \c comm::ref and \c point as parameters will
+///   have zero point tasks for want of constraints.
 struct mapping::point : data::send_tag, data::bind_tag {
   /// Information about the point tasks on this process.
   const space_base::tasks & local() const {
