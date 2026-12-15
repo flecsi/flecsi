@@ -234,6 +234,7 @@ For example, a task could use a scratch file to communicate among its point task
 The non-copyable ``f`` and the writable pointer ``s`` are allowed because the ``concurrent`` parameter makes the task run once per process.
 That parameter also guarantees that the point tasks will not run sequentially (so that they can synchronize); passing the same ``point_mutex`` to multiple launches of this task guarantees that their point tasks will execute in launch order (even if ``a`` refers to a different field in each).
 Passing the stream object by value rather than by pointer avoids needing to wait on the task in the calling action before destroying it.
+If the ``Status`` lives across several task launches, they can be launched using a ``scheduler::child`` to wait if needed before destroying it.
 
 .. _tracing:
 

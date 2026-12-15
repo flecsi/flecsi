@@ -123,6 +123,12 @@ make_future(Return && val) {
   return future<std::remove_cvref_t<Return>>::make(std::forward<Return>(val));
 } // make_future
 
+namespace exec {
+struct fate { // not actually used
+  fate(fate &&) = delete;
+};
+} // namespace exec
+
 } // namespace flecsi
 
 #endif

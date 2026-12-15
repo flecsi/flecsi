@@ -95,6 +95,8 @@ scheduler_predicated::launch(Args &&... args) {
     bound_params.set_future(ret.depend());
     if(launch::sync)
       ret.wait();
+    else
+      parent->enqueue(ret.backend());
     return ret;
   };
 
@@ -152,7 +154,12 @@ scheduler_predicated::launch(Args &&... args) {
 
 void
 scheduler::wait() {
-  run::context::instance().termination_detection();
+  if(sync) {
+    queue.clear();
+    ::hpx::distributed::barrier::synchronize();
+  }
+  else
+    run::context::instance().termination_detection();
 }
 
 } // namespace flecsi

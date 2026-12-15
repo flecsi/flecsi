@@ -179,6 +179,22 @@ make_future(R && r) {
   return future<std::remove_cvref_t<R>>(std::forward<R>(r));
 }
 
+namespace exec {
+struct fate {
+  using future = ::hpx::shared_future<void>;
+  fate(future f) : f(std::move(f)) {
+    flog_assert(this->f.valid(), "future must be valid");
+  }
+  fate(fate &&) = delete;
+  ~fate() {
+    f.wait();
+  }
+
+private:
+  future f;
+};
+} // namespace exec
+
 } // namespace flecsi
 
 #endif // FLECSI_EXEC_HPX_FUTURE_HH
