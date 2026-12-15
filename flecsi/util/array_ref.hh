@@ -937,6 +937,8 @@ public:
 
 }; // struct transform_view
 
+/// \endcond
+
 /// A simple emulation of \c std::stride_view from C++23 for random-access
 /// underlying ranges.
 /// \param o initial offset (not part of C++23)
@@ -953,8 +955,6 @@ stride_view(R && r,
       return r[i * n + o];
     });
 }
-
-/// \endcond
 
 /// A view of part of a range.  Analogous to a combination of
 /// \c std::take_view and \c std::drop_view from C++20.

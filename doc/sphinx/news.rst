@@ -89,6 +89,10 @@ New features
 
   * ``executor_base::kokkos`` returns the Kokkos execution space object used for launching kernels.
 
+* Utilities
+
+  * ``util::stride_view`` emulates the C++23 feature.
+
 * Logging
 
   * ``flog::flush`` is available in ``flog.hh``.
