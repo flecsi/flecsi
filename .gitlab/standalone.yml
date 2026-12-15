@@ -114,7 +114,7 @@ openmpi-poisson-rocm:mpi:
 openmpi-poisson-rocm:legion:
   extends: [.darwin_regular_job, .build_standalone]
   needs:
-   - "openmpi-legion-gasnet-mpi-rocm"
+   - "openmpi-legion-gasnet-ibv-rocm"
   variables:
     STANDALONE_SOURCE_DIR: tutorial/standalone/poisson
     STANDALONE_BUILD_DIR: build-poisson
