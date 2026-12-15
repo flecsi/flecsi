@@ -35,10 +35,12 @@ struct resize : specialization<column, resize> {
   ///   release memory.
   /// \deprecated Used only for deprecated \c with_size::growth.
   struct policy {
+    policy() : policy(0, 0, 0, 1, 0, nullptr) {} // avoid deprecation
+
     /// Specify a policy.  The defaults always maintain the current size.
     /// The floating-point parameters control geometric reallocation.
     ///
-    /// \param m the minimum size to use
+    /// \param m the minimum size to use (default 0)
     /// \param e the minimum extra space to reserve
     /// \param l fill fraction threshold for shrinking the size
     /// \param h fill fraction threshold for increasing the size
@@ -48,12 +50,12 @@ struct resize : specialization<column, resize> {
     /// \warning If \a s is small, \a l is small but non-zero, and any of the
     ///   other parameters are changed from their defaults, very large
     ///   allocations can result.
-    policy(std::size_t m = 0,
+    [[deprecated("use repartition::resize_with")]] policy(std::size_t m,
       std::size_t e = 0,
       float l = 0,
       float h = 1,
       float s = 0)
-      : min(m), extra(e), lo(l), hi(h), hyst(l ? s : 1) {}
+      : policy(m, e, l, h, s, nullptr) {}
 
     KOKKOS_FUNCTION data::prefixes_base::size_request operator()(util::id n,
       util::id cap) const {
@@ -91,6 +93,14 @@ struct resize : specialization<column, resize> {
     }
 
   private:
+    policy(std::size_t m,
+      std::size_t e,
+      float l,
+      float h,
+      float s,
+      std::nullptr_t)
+      : min(m), extra(e), lo(l), hi(h), hyst(l ? s : 1) {}
+
     util::id min, extra;
     float lo, hi, hyst;
   };

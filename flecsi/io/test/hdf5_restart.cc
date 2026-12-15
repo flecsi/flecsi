@@ -121,15 +121,10 @@ restart_driver(scheduler & s) {
 
     const auto check_attach = [&](bool Attach) {
       UNIT() {
-        auto & mr = m_field_r1(m).get_elements();
-        mr.growth = {0, 0, 0.25, 0.5, 1};
-        s.execute<allocate>(mr.sizes());
-        // TODO:  figure out how to resize to the right size on a restart
-        mr.resize();
-        auto & mr2 = m_field_r2(m).get_elements();
-        mr2.growth = {0, 0, 0.25, 0.5, 1};
-        s.execute<allocate>(mr2.sizes());
-        mr2.resize();
+        const auto alloc = [&](auto r) {
+          r.get_elements().resize_with(
+            [&s](topo::resize::FieldReference sz) { s.execute<allocate>(sz); });
+        };
 
         auto mf1 = m_field_1(m);
         auto mf2 = m_field_2(m);
@@ -137,6 +132,10 @@ restart_driver(scheduler & s) {
         auto mfs = m_field_s(m);
         auto mfr1 = m_field_r1(m);
         auto mfr2 = m_field_r2(m);
+
+        // TODO:  figure out how to resize to the right size on a restart
+        alloc(mfr1);
+        alloc(mfr2);
 
         s.execute<init>(exec::on, m, mf1, mf2, mfi, mfs, mfr1, mfr2);
 
