@@ -33,19 +33,15 @@ class Flecsi(Flecsi):
         # build environment changes are needed for CI testing
         # compiler env vars get put into the generated build-env, which allows
         # standalones to pick up the right compiler
-        if self.spec.satisfies("^ucx"):
-            # UCX workaround to avoid misdetecting GPU memory as host memory
-            env.set("UCX_MEMTYPE_CACHE", "n")
-            # UCX workaround for bad intra-node performance
-            # See https://github.com/openucx/ucx/issues/11986
-            env.set("UCX_MAX_RNDV_RAILS", "1")
         if self.spec.satisfies("^kokkos +rocm") and not (self.spec.satisfies("%cxx=clang") or self.spec.satisfies("%cxx=rocmcc")):
             env.set("CC", self.spec["hip"].hipcc)
             env.set("CXX", self.spec["hip"].hipcc)
         if self.spec.satisfies("^[virtuals=mpi]openmpi@5:"):
             # OpenMPI 5.x uses bind-to core by default, limiting us to a single core
-            env.set("OMPI_MCA_hwloc_base_binding_policy", "none")
             env.set("PRTE_MCA_bindto", "none")
+            env.set("PRTE_MCA_hwloc_default_binding_policy", "none")
+        if self.spec.satisfies("backend=legion ^realm+rocm"):
+            env.set("REALM_DEFAULT_ARGS", "-hip:ipc 0")
 
     def cmake_args(self):
         args = super().cmake_args()
