@@ -17,11 +17,10 @@ poisson::action::init_mesh(control_policy & cp) {
 
   mesh::gcoord axis_extents{x_extents.value(), y_extents.value()};
 
-  mesh::grect geometry;
-  geometry[0][0] = 0.0;
-  geometry[0][1] = 1.0;
-  geometry[1] = geometry[0];
+  // The physical domain is the unit square.
+  cp.m.xdelta = 1.0 / (axis_extents[0] - 1);
+  cp.m.ydelta = 1.0 / (axis_extents[1] - 1);
 
   s.allocate(
-    cp.m, mesh::color(s.runtime().processes(), axis_extents), geometry);
+    cp.m.top, mesh::topology::color(s.runtime().processes(), axis_extents));
 } // init_mesh

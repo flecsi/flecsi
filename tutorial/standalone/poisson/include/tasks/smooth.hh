@@ -7,13 +7,13 @@ namespace poisson {
 namespace task {
 
 void red(flecsi::exec::accelerator,
-  mesh::accessor<flecsi::ro> m,
-  flecsi::field<double>::accessor<flecsi::rw, flecsi::ro> ua,
-  flecsi::field<double>::accessor<flecsi::ro, flecsi::na> fa) noexcept;
+  mesh::accessor m,
+  mesh::field::accessor<flecsi::rw, flecsi::ro> ua,
+  mesh::field::accessor<flecsi::ro, flecsi::na> fa) noexcept;
 void black(flecsi::exec::accelerator,
-  mesh::accessor<flecsi::ro> m,
-  flecsi::field<double>::accessor<flecsi::rw, flecsi::ro> ua,
-  flecsi::field<double>::accessor<flecsi::ro, flecsi::na> fa) noexcept;
+  mesh::accessor m,
+  mesh::field::accessor<flecsi::rw, flecsi::ro> ua,
+  mesh::field::accessor<flecsi::ro, flecsi::na> fa) noexcept;
 
 } // namespace task
 } // namespace poisson

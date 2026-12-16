@@ -23,7 +23,6 @@ main(int argc, char ** argv) {
     return 1;
   }
   flecsi::util::annotation::rguard<main_region> main_guard;
-  flecsi::getopt()(argc, argv);
   const flecsi::run::dependencies_guard dg;
   flecsi::run::config cfg;
 #if FLECSI_BACKEND == FLECSI_BACKEND_legion

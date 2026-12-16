@@ -7,11 +7,11 @@ namespace poisson {
 namespace task {
 
 void eggcarton(flecsi::exec::accelerator,
-  mesh::accessor<flecsi::ro> m,
-  flecsi::field<double>::accessor<flecsi::wo, flecsi::na> ua,
-  flecsi::field<double>::accessor<flecsi::wo, flecsi::na> fa,
-  flecsi::field<double>::accessor<flecsi::wo, flecsi::na> sa,
-  flecsi::field<double>::accessor<flecsi::wo, flecsi::na> Aua) noexcept;
+  mesh::accessor m,
+  mesh::field::accessor<flecsi::wo, flecsi::na> ua,
+  mesh::field::accessor<flecsi::wo, flecsi::na> fa,
+  mesh::field::accessor<flecsi::wo, flecsi::na> sa,
+  mesh::field::accessor<flecsi::wo, flecsi::na> Aua) noexcept;
 
 } // namespace task
 } // namespace poisson
