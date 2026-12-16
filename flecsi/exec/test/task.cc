@@ -158,7 +158,7 @@ seq(const T & s, F f) noexcept {
 } // namespace hydro
 
 namespace {
-struct synch {
+struct synch : exec::synchronous {
   static int task(const short & s, // check argument conversions
     std::tuple<int> i,
     const Color * cp,
@@ -168,7 +168,6 @@ struct synch {
     std::vector<std::tuple<const long &>>) noexcept {
     return s - std::get<0>(i) + (cp != &cc);
   }
-  static constexpr bool synchronous = true;
 };
 
 void

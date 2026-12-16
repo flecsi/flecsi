@@ -1081,11 +1081,8 @@ private:
   space_base::tasks loc;
 };
 
-template<class>
-constexpr bool synchronous_task = false;
 template<class V>
-  requires requires { V::synchronous; }
-constexpr bool synchronous_task<V> = V::synchronous;
+constexpr bool synchronous_task = std::is_base_of_v<synchronous, V>;
 
 /// \cond core
 /// A simple version of C++20's \c bind_front.
