@@ -139,6 +139,8 @@ scheduler_predicated::launch(Args &&... args) {
   pro.set_future(ret.depend());
   if(launch::sync)
     ret.wait();
+  else
+    parent->enqueue(ret.legion_future_);
   return ret;
 } // scheduler_predicated::launch
 
@@ -147,8 +149,11 @@ scheduler_predicated::launch(Args &&... args) {
 
 void
 scheduler::wait() {
-  Legion::Runtime::get_runtime()->issue_execution_fence(
-    Legion::Runtime::get_context());
+  if(sync)
+    queue.clear(); // issues wait_all_results
+  else
+    Legion::Runtime::get_runtime()->issue_execution_fence(
+      Legion::Runtime::get_context());
 }
 
 } // namespace flecsi

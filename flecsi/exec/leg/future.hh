@@ -4,6 +4,8 @@
 #ifndef FLECSI_EXEC_LEG_FUTURE_HH
 #define FLECSI_EXEC_LEG_FUTURE_HH
 
+#include "flecsi/run/backend.hh"
+
 #include <legion.h>
 
 namespace flecsi {
@@ -72,6 +74,30 @@ future<std::remove_cvref_t<Return>>
 make_future(Return && val) {
   return {{}, Legion::Future::from_value(std::forward<Return>(val))};
 } // make_future
+
+namespace exec {
+struct fate {
+  fate(auto f)
+    : f(([&] { flog_assert(f.exists(), "future must exist"); }(),
+        std::move(f))) {}
+  fate(fate &&) = delete;
+  ~fate() {
+    std::visit(wait(), f);
+  }
+
+private:
+  struct wait {
+    void operator()(const Legion::Future & f) const {
+      f.wait();
+    }
+    void operator()(const Legion::FutureMap & f) const {
+      f.wait_all_results(); // NB: collective
+    }
+  };
+
+  std::variant<Legion::Future, Legion::FutureMap> f;
+};
+} // namespace exec
 
 } // namespace flecsi
 

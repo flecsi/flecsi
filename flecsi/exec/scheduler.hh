@@ -11,6 +11,7 @@
 #include "flecsi/exec/task_attributes.hh"
 #include "flecsi/util/types.hh" // Color
 
+#include <list>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -127,9 +128,8 @@ private:
 };
 
 struct scheduler_predicated : scheduler_base<scheduler_predicated> {
-  explicit scheduler_predicated(const flecsi::runtime & r,
-    flecsi::future<bool> f = {})
-    : scheduler_base(r), fut(std::move(f)) {}
+  explicit inline scheduler_predicated(scheduler & s,
+    flecsi::future<bool> f = {});
 
   template<auto & F,
     class Reduction,
@@ -138,6 +138,7 @@ struct scheduler_predicated : scheduler_base<scheduler_predicated> {
   auto launch(Args &&... args);
 
 private:
+  scheduler * parent;
   flecsi::future<bool> fut;
 };
 
@@ -147,6 +148,9 @@ private:
 /// An instance is passed to control-model actions that accept it.
 struct scheduler : exec::scheduler_base<scheduler> {
   explicit scheduler(flecsi::runtime & r) : scheduler_base(r) {}
+  /// Blocks until this process has finished its execution of all tasks
+  /// launched by this object.
+  ~scheduler() = default;
 
   /// Create a topology instance with specialization support.
   /// Calls the specialization's \c initialize on the topology instance.
@@ -174,18 +178,43 @@ struct scheduler : exec::scheduler_base<scheduler> {
     TaskAttributes Attributes,
     typename... Args>
   auto launch(Args &&... args) {
-    return exec::scheduler_predicated(runtime())
-      .launch<F, Reduction, Attributes>(std::forward<Args>(args)...);
+    return exec::scheduler_predicated(*this).launch<F, Reduction, Attributes>(
+      std::forward<Args>(args)...);
+  }
+
+  /// Create a scheduler for a subsequence of tasks.
+  /// It must not outlive this object.
+  scheduler child() {
+    return scheduler(this);
   }
 
   /// Create a predicated scheduler from a boolean future.
+  /// The return value uses this object to launch tasks and so must not
+  /// outlive it.
   /// \return a \c scheduler_base that executes tasks only if \a pred yields \c
   /// true (and otherwise produces value-initialized results)
-  exec::scheduler_predicated predicated(flecsi::future<bool> pred) const {
-    return exec::scheduler_predicated(runtime(), std::move(pred));
+  exec::scheduler_predicated predicated(flecsi::future<bool> pred) {
+    return exec::scheduler_predicated(*this, std::move(pred));
   }
+
+  void enqueue(const auto & f) { // a future<void, ...>, morally
+    if(sync)
+      queue.emplace_back(f);
+  }
+
+private:
+  // The parameter type is a hint about the lifetime expectations.
+  explicit scheduler(scheduler * p)
+    : scheduler_base(p->runtime()), sync(true) {}
+
+  bool sync = false;
+  std::list<exec::fate> queue;
 };
 inline std::optional<scheduler> scheduler::instance;
+
+exec::scheduler_predicated::scheduler_predicated(scheduler & s,
+  flecsi::future<bool> f)
+  : scheduler_base(s.runtime()), parent(&s), fut(std::move(f)) {}
 
 #ifdef DOXYGEN
 /// Example task class which is not really implemented.

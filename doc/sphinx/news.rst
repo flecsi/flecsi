@@ -70,6 +70,7 @@ New features
   * ``scheduler::wait`` finishes all launched tasks.
   * ``future_kind`` is an alias for the type of the second ``future`` template parameter.
   * ``scheduler::predicated`` returns a scheduler variant whose task launches execute only if a ``future<bool>`` predicate is true.
+  * ``scheduler::child`` returns a scheduler whose destruction waits on its task launches to complete.
 
 * Topologies
 

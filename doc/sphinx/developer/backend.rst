@@ -32,6 +32,8 @@ For backend-developer convenience, the set of entry points is aggregated below, 
 
 * ``exec/future.hh``
 
+  * ``flecsi::exec::fate``
+
   * ``flecsi::future<R, single>`` (exposed to applications)
 
   * ``flecsi::future<R, index>`` (exposed to applications)

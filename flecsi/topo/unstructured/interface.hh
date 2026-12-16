@@ -51,7 +51,7 @@ struct topology<Policy, unstructured_base> : unstructured_base,
 
   topology(scheduler & s, coloring const & c)
     : topology(
-        s,
+        s.child(),
         [&c]() -> auto & {
           flog_assert(c.idx_spaces.size() == index_spaces::size,
             c.idx_spaces.size()
@@ -132,7 +132,7 @@ private:
 
   // clang-format off
   template<auto... VV, auto... CI>
-  topology(scheduler & s, unstructured_base::coloring const & c,
+  topology(scheduler s, unstructured_base::coloring const & c,
     util::constants<VV...>, util::constants<CI...> /* deduce pack */)
     : with_ragged<Policy>(s, c.colors),
       ctopo_(s, c.color_peers),
@@ -187,13 +187,14 @@ private:
    */
 
   template<index_space S>
-  data::copy_plan make_copy_plan(scheduler & s,
+  data::copy_plan make_copy_plan(scheduler & s0,
     unstructured_base::coloring const & c) {
     constexpr PrivilegeCount NP = Policy::template privilege_count<S>;
 
     auto & c1 = c.idx_spaces[index<S>].colors;
     destination_intervals intervals(c1.size());
     source_pointers pointers(c1.size());
+    scheduler s = s0.child();
 
     const auto grp = exec::group::world();
     const auto blk = exec::mapping::block();
@@ -208,15 +209,13 @@ private:
       s.execute<cgraph_shared_size>(&c1, sz, grp, blk);
     });
 
-    // Synchronous, so guarantees the completion of the above tasks:
-    s.execute<idx_itvls>(exec::on, c1, intervals, pointers, cg, sh, grp, blk);
+    s.execute<idx_itvls>(exec::on, c1, &intervals, &pointers, cg, sh, grp, blk);
 
     return {s,
       *this,
       c.idx_spaces[index<S>].num_intervals,
       [&](auto f) { s.execute<set_dests>(exec::on, f, &intervals, grp, blk); },
-      // This wait covers set_dests as well.
-      [&](auto f) { s.execute<set_ptrs<NP>>(f, &pointers, grp, blk).wait(); },
+      [&](auto f) { s.execute<set_ptrs<NP>>(f, &pointers, grp, blk); },
       util::constant<S>()};
   }
 
@@ -242,11 +241,10 @@ private:
             row.template get<v.value>()(*this).get_elements().resize_with(
               [&](resize::FieldReference sz) {
                 s.execute<cnx_size>(&ic,
-                   index<v.value>,
-                   sz,
-                   exec::group::world(),
-                   exec::mapping::block())
-                  .wait();
+                  index<v.value>,
+                  sz,
+                  exec::group::world(),
+                  exec::mapping::block());
               });
           },
           typename TT::keys());

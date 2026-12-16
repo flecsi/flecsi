@@ -54,7 +54,7 @@ struct topology<Policy, narray_base>
 
   topology(scheduler & s, coloring const & c)
     : topology(
-        s,
+        s.child(),
         [&c]() -> auto & {
           flog_assert(c.idx_colorings.size() == index_spaces::size,
             c.idx_colorings.size()
@@ -273,7 +273,7 @@ private:
   };
 
   template<auto... Value, auto... CI>
-  topology(scheduler & s,
+  topology(scheduler s,
     const coloring & c,
     util::constants<Value...>,
     util::constants<CI...> /* deduce pack */)
@@ -352,8 +352,8 @@ private:
           ret.push_back(meta_data::ghosts(idef, i).second.size());
         return ret;
       }(),
-      [&](auto f) { s.execute<set_dests>(exec::on, f, &idef).wait(); },
-      [&](auto f) { s.execute<set_ptrs<S>>(exec::on, f, &idef).wait(); },
+      [&](auto f) { s.execute<set_dests>(exec::on, f, &idef); },
+      [&](auto f) { s.execute<set_ptrs<S>>(exec::on, f, &idef); },
       util::constant<S>()};
   }
 

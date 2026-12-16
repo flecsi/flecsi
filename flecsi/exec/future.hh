@@ -18,6 +18,9 @@ namespace flecsi {
 /// \{
 
 namespace exec {
+/// \addtogroup execution
+/// \{
+
 /// Selects a type of \c future.
 /// That it is a type is \b deprecated; it will become a namespace.
 enum class launch_type_t {
@@ -27,6 +30,19 @@ enum class launch_type_t {
   index
 };
 
+#ifdef DOXYGEN // implemented per-backend
+/// \if core
+/// Waits on a task upon destruction.
+/// \endif
+struct fate {
+  /// Immovable.
+  fate(fate &&) = delete;
+  /// Blocks until all task instances that run on this process have executed.
+  ~fate();
+};
+#endif
+
+/// \}
 } // namespace exec
 
 /// The type of the second template parameter for \c future.
@@ -148,6 +164,7 @@ struct point_mutex : data::convert_tag {
 private:
   Future last;
 };
+
 /// \}
 } // namespace exec
 

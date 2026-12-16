@@ -106,6 +106,9 @@ scheduler_predicated::launch(Args &&... args) {
     }
   }();
   pro.set_future(ret.depend()); // just to get the type right
+  // Even in the reduction case, we do not need to wait for a synchronous
+  // task, since the task has completed even if the reduction has not.
+  (void)parent;
   return ret;
 } // scheduler_predicated::launch
 
