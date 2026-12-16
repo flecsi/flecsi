@@ -545,6 +545,12 @@ recv(int src, int tag, MPI_Comm comm) {
     s};
 }
 
+template<class T>
+void
+bcast(std::span<T> t, int root = 0, MPI_Comm comm = MPI_COMM_WORLD) {
+  test(FLECSI_MPI_C(MPI_Bcast)(t.data(), t.size(), type<T>(), root, comm));
+}
+
 /// Combine a value from every process.
 template<class T>
 T

@@ -132,9 +132,7 @@ context_t::start(const std::function<int()> & action, bool check_args) {
 void
 param_locker::run() {
   task_idx i;
-  const auto b = [&] {
-    util::mpi::test(MPI_Bcast(&i, 1, util::mpi::type<decltype(i)>(), 0, comm));
-  };
+  const auto b = [&] { util::mpi::bcast(std::span(&i, 1), 0, comm); };
   if(!rank(comm)) {
     for(bool closed = false, done = false; !done;) {
       recv(i, MPI_ANY_SOURCE, 0, comm);
