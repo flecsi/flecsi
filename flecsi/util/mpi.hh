@@ -545,6 +545,36 @@ recv(int src, int tag, MPI_Comm comm) {
     s};
 }
 
+/// Combine a value from every process.
+template<class T>
+T
+all_reduce(const T & t, MPI_Op op, MPI_Comm comm = MPI_COMM_WORLD) {
+  T ret;
+  test(MPI_Allreduce(&t, &ret, 1, type<T>(), op, comm));
+  return ret;
+}
+
+/// Combine values elementwise from every process, in place.
+template<class T>
+void
+all_reduce(std::span<T> s, MPI_Op op, MPI_Comm comm = MPI_COMM_WORLD) {
+  detail::e2big(s.size());
+  test(FLECSI_MPI_C(MPI_Allreduce)(
+    MPI_IN_PLACE, s.data(), s.size(), type<T>(), op, comm));
+}
+
+/// Combine a value from lower ranks.
+/// \param id identity for \a op
+template<class T>
+T
+exscan(const T & t,
+  std::type_identity_t<T> id,
+  MPI_Op op,
+  MPI_Comm comm = MPI_COMM_WORLD) {
+  test(MPI_Exscan(&t, &id, 1, type<T>(), op, comm));
+  return id;
+}
+
 namespace detail {
 template<class R, class = void>
 struct make_range {
