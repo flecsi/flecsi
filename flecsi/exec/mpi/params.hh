@@ -42,6 +42,11 @@ protected:
     if constexpr(!std::is_void_v<R>)
       single = future<R>::make(index.result);
   }
+
+  template<typename R>
+  static void visit(future<R> & p, const future<R> & a) {
+    p = a;
+  }
 }; // struct task_prolog
 
 template<processor Proc>
