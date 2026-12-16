@@ -67,7 +67,6 @@ flecsi::program_option<bool> lightspeed("Ride Options",
 
 flecsi::program_option<std::string> passenger_list("passenger-list",
   "The list of passengers for this trip [.txt].",
-  1,
   [](const std::string & value, std::stringstream & ss) {
     return value.find(".txt") != std::string::npos ||
            (ss << "file(" << value << ") has invalid suffix", false);

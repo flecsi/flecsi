@@ -119,7 +119,6 @@ reset(noisy::accessor<wo> a, exec::group::match) noexcept {
 void
 use_ptr(field<int *>::accessor<wo>, exec::group::match) noexcept {}
 
-// The unnamed mutator still allocates according to the growth policy.
 void
 ragged_start(intN::accessor<ro> v,
   intN::mutator<wo>,
@@ -152,7 +151,6 @@ check(exec::cpu es,
     ASSERT_EQ(r.size(), 1u);
     const auto s = r[0];
     static_assert(std::is_same_v<decltype(s), const util::span<const int>>);
-    EXPECT_GE(r.get_base().span().size(), s.size() * 2);
     ASSERT_EQ(s.size(), me + 1);
     EXPECT_EQ(s.back(), 1);
     const auto sg = g[0];
@@ -291,9 +289,7 @@ index_driver(scheduler & s) {
 
     Noisy::count = 0;
     const auto alloc = [&s](auto f) {
-      auto & p = f.get_elements();
-      p.growth = {0, 0, 0.25, 0.5, 1};
-      p.resize_with([&](topo::resize::FieldReference sz) {
+      f.get_elements().resize_with([&](topo::resize::FieldReference sz) {
         s.execute<allocate>(exec::on, sz);
       });
     };
@@ -304,10 +300,13 @@ index_driver(scheduler & s) {
     const auto noise = noisy_field(pt);
     alloc(verts);
     alloc(vfrac);
-    ghost.get_elements().growth = {np + 1};
+    ghost.get_elements().resize_with([&](topo::resize::FieldReference sz) {
+      s.execute<*[](topo::resize::Field::accessor<wo> a, util::id n) noexcept {
+        a = n;
+      }>(sz, np + 1);
+    });
     {
-      // Use the mutator twice to record/replay the trace and to
-      // make the new size visible to check below.
+      // Use the mutator twice to record/replay the trace.
       exec::trace t;
       for(int i = 0; i < 2; i++)
         t.make_guard(), s.execute<irows>(exec::on, verts);

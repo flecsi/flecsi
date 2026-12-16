@@ -20,6 +20,10 @@ Changes in v2.5.0
 
 Deprecated
 ^^^^^^^^^^
+* Runtime
+
+  * ``count`` parameter to (positional) ``program_option`` constructor |mdash| omit; it has never worked except as 1
+
 * Data
 
   * Ragged/sparse mutators
@@ -31,7 +35,7 @@ Deprecated
 
 * Execution
 
-  * ``execute`` and ``reduce`` |mdash| use ``scheduler`` versions, replacing execution-space attributes with parameters and `MPI tasks <api/user/group__execution.html#gga7b0ca5b879fe56b356b7c20a1f43bea4a2b3397ca2a09eef67a0b395232aadd4c>`_ with :ref:`strong`
+  * ``execute``, ``reduce``, and ``test`` |mdash| use ``scheduler`` versions, replacing execution-space attributes with parameters and `MPI tasks <api/user/group__execution.html#gga7b0ca5b879fe56b356b7c20a1f43bea4a2b3397ca2a09eef67a0b395232aadd4c>`_ with :ref:`strong`
   * ``exec::launch_type_t`` |mdash| use ``future_kind`` as the type (but not for the values)
 
 * Topologies
@@ -40,11 +44,15 @@ Deprecated
   * ``resize::policy`` and ``with_size::growth`` |mdash| use ``repartition::resize_with`` (which works with ``reserve`` for ragged/sparse mutators)
 
 * Logging
-  
+
   * ``flog::add_output_stream(std::string const&, std::ostream&, bool)`` |mdash| use ``flog::add_output_stream(std::ostream&, bool)``
 
 New features
 ^^^^^^^^^^^^
+* Runtime
+
+  * A positional ``program_option`` can be constructed without a ``count``.
+
 * Data
 
   * Ragged/sparse mutators
@@ -80,6 +88,10 @@ New features
 * On-node parallelism
 
   * ``executor_base::kokkos`` returns the Kokkos execution space object used for launching kernels.
+
+* Utilities
+
+  * ``util::stride_view`` emulates the C++23 feature.
 
 * Logging
 
