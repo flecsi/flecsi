@@ -1,4 +1,5 @@
 #include "initialize.hh"
+#include "checkpoint.hh"
 #include "options.hh"
 #include "specialization/control.hh"
 #include "state.hh"
@@ -10,6 +11,12 @@ using namespace flecsi;
 void
 poisson::action::init_mesh(control_policy & cp) {
   auto & s = cp.scheduler();
+
+  if(restart_path.has_value()) {
+    // The checkpoint reallocates the mesh and restores its geometry.
+    load_checkpoint(cp);
+    return;
+  }
 
   flog(info) << "Initializing " << x_extents.value() << "x" << y_extents.value()
              << " mesh" << std::endl;

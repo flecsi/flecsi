@@ -1,4 +1,5 @@
 #include "solve.hh"
+#include "checkpoint.hh"
 #include "options.hh"
 #include "poisson.hh"
 #include "state.hh"
@@ -51,4 +52,7 @@ poisson::action::solve(control_policy & cp) {
                << std::endl;
     flog::flush();
   } while(err > error_tol.value() && ita < max_iterations.value());
+
+  if(checkpoint_path.has_value())
+    save_checkpoint(cp);
 } // solve
