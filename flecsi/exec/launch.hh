@@ -771,12 +771,17 @@ struct task_param<omp> {
 
 template<class R>
 struct task_param<future<R>> {
-  static future<R> replace(const future<R, launch_type_t::index> &) {
+  template<launch_type_t type>
+  static future<R> replace(const future<R, type> &) {
     return {};
   }
 };
+
+template<class R, launch_type_t type>
+struct must_convert<future<R, type>> : std::true_type {};
 template<class R>
-struct must_convert<future<R, launch_type_t::index>> : std::true_type {};
+struct must_bind<future<R>> : std::true_type {};
+
 template<class P, class T>
 struct launch<P, future<T, launch_type_t::index>> {
   static Index get(const future<T, launch_type_t::index> & f) {
