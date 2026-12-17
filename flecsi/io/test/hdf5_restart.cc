@@ -490,7 +490,7 @@ checkpoint_restart_driver(scheduler & s) {
     m.add(m1)
       .add(m_field_1)
       .add(m_field_2)
-      .add(m_field_i)
+      .add<m_field_i>()
       .add(m_field_s)
       .add(m_field_r1, "ragged1")
       .add(m_field_r2, "ragged2")

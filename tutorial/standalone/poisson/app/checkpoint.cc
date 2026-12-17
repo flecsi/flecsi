@@ -14,9 +14,9 @@ io::manifest
 registry(poisson::control_policy & cp) {
   io::manifest man;
   man.add(cp.m.top, "mesh")
-    .add(poisson::ud, "u")
-    .add(poisson::fd, "f")
-    .add(poisson::sd, "solution");
+    .add<poisson::ud>()
+    .add<poisson::fd>()
+    .add<poisson::sd>();
   man.add(cp.iterations, "iterations");
   return man;
 }

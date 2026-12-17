@@ -13,6 +13,7 @@
 #include "flecsi/topo/index.hh"
 #include "flecsi/topo/size.hh"
 #include "flecsi/util/constant.hh"
+#include "flecsi/util/demangle.hh"
 #include "flecsi/util/mpi.hh"
 #include "flecsi/util/serialize.hh"
 
@@ -531,6 +532,16 @@ private:
       fields.push_back(std::make_unique<field<P, F>>(
         *this, f, entry::make_name(field_name, "field", f.fid)));
       return *this;
+    }
+
+    /// Add a field to a checkpoint.
+    /// \tparam F field definition
+    /// \return this object
+    template<auto & F>
+      requires std::
+        same_as<typename std::remove_reference_t<decltype(F)>::Topology, P>
+      topology & add() {
+      return add(F, util::symbol<F>());
     }
 
   private:

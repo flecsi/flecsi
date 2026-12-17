@@ -82,6 +82,7 @@ Besides topologies and fields, any serializable value (see
 solver iterations, which is stored in the control policy.
 Each ``add`` takes an optional name under which the data is stored in
 the file.
+Field definitions declared statically may be added under their variable names.
 Without one, topologies and other data are numbered in the order of
 registration (and fields by their field ID), so saving and restoring
 would have to register them in the same order.
