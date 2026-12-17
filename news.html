@@ -4,7 +4,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Release Notes &mdash; FleCSI 2.4.2 documentation</title>
+  <title>Release Notes &mdash; FleCSI 2.4.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=3dbc9e18" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=19f00094" />
 
@@ -17,7 +17,7 @@
   
         <script src="_static/jquery.js?v=5d32c60e"></script>
         <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-        <script src="_static/documentation_options.js?v=de1351e5"></script>
+        <script src="_static/documentation_options.js?v=7a6bd5fc"></script>
         <script src="_static/doctools.js?v=9a2dae69"></script>
         <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
         <script async="async" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
@@ -41,7 +41,7 @@
               <img src="_static/flecsi.png" class="logo" alt="Logo"/>
           </a>
               <div class="version">
-                Version: 2.4.2
+                Version: 2.4.3
               </div>
 <div role="search">
   <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
@@ -56,6 +56,7 @@
 <li class="toctree-l1 current"><a class="reference internal" href="overview.html">Overview</a><ul class="current">
 <li class="toctree-l2 current"><a class="reference internal" href="overview.html#documentation">Documentation</a><ul class="current">
 <li class="toctree-l3 current"><a class="current reference internal" href="#">Release Notes</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#changes-in-v2-4-3-december-16-2026">Changes in v2.4.3 (December 16 2026)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#changes-in-v2-4-2-august-11-2026">Changes in v2.4.2 (August 11 2026)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#changes-in-v2-4-1-october-20-2025">Changes in v2.4.1 (October 20 2025)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#changes-in-v2-4-0-june-5-2025">Changes in v2.4.0 (June 5 2025)</a></li>
@@ -109,6 +110,44 @@
   <section id="release-notes">
 <h1>Release Notes<a class="headerlink" href="#release-notes" title="Link to this heading"></a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">flecsi::</span></code> qualification is omitted throughout.</p>
+<section id="changes-in-v2-4-3-december-16-2026">
+<h2>Changes in v2.4.3 (December 16 2026)<a class="headerlink" href="#changes-in-v2-4-3-december-16-2026" title="Link to this heading"></a></h2>
+<section id="possible-incompatibilities">
+<h3>Possible incompatibilities<a class="headerlink" href="#possible-incompatibilities" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Execution</p>
+<ul>
+<li><p>Task parameters are destroyed after the task completes.
+(They may survive past a future becoming ready.)</p></li>
+</ul>
+</li>
+</ul>
+</section>
+<section id="fixed">
+<h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Data</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">particle</span></code> fields reuse slots properly.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ragged</span></code> and <code class="docutils literal notranslate"><span class="pre">sparse</span></code> fields destroy non-trivial elements properly.</p></li>
+</ul>
+</li>
+<li><p>Execution</p>
+<ul>
+<li><p>Elements of <code class="docutils literal notranslate"><span class="pre">std::vector</span></code> task arguments can be moved into their parameters.</p></li>
+<li><p>User-defined conversions can be used to produce <code class="docutils literal notranslate"><span class="pre">std::tuple</span></code> or <code class="docutils literal notranslate"><span class="pre">std::vector</span></code> task parameters (that do not contain FleCSI types).</p></li>
+<li><p>With a sufficiently modern standard library implementation, user-defined conversions can produce const or rvalue references for MPI tasks.</p></li>
+</ul>
+</li>
+<li><p>Legion backend</p>
+<ul>
+<li><p>Single tasks no longer occasionally crash when used with tracing.</p></li>
+<li><p>Implicit conversions work for <code class="docutils literal notranslate"><span class="pre">std::vector</span></code> parameters for MPI tasks.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+</section>
 <section id="changes-in-v2-4-2-august-11-2026">
 <h2>Changes in v2.4.2 (August 11 2026)<a class="headerlink" href="#changes-in-v2-4-2-august-11-2026" title="Link to this heading"></a></h2>
 <section id="deprecated">
@@ -132,8 +171,8 @@
 </li>
 </ul>
 </section>
-<section id="fixed">
-<h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading"></a></h3>
+<section id="id1">
+<h3>Fixed<a class="headerlink" href="#id1" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Runtime</p>
 <ul>
@@ -193,8 +232,8 @@
 </section>
 <section id="changes-in-v2-4-1-october-20-2025">
 <h2>Changes in v2.4.1 (October 20 2025)<a class="headerlink" href="#changes-in-v2-4-1-october-20-2025" title="Link to this heading"></a></h2>
-<section id="possible-incompatibilities">
-<h3>Possible incompatibilities<a class="headerlink" href="#possible-incompatibilities" title="Link to this heading"></a></h3>
+<section id="id2">
+<h3>Possible incompatibilities<a class="headerlink" href="#id2" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>MPI backend</p>
 <ul>
@@ -204,8 +243,8 @@
 </li>
 </ul>
 </section>
-<section id="id1">
-<h3>Deprecated<a class="headerlink" href="#id1" title="Link to this heading"></a></h3>
+<section id="id3">
+<h3>Deprecated<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Data</p>
 <ul>
@@ -214,8 +253,8 @@
 </li>
 </ul>
 </section>
-<section id="id2">
-<h3>Fixed<a class="headerlink" href="#id2" title="Link to this heading"></a></h3>
+<section id="id4">
+<h3>Fixed<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Data</p>
 <ul>
@@ -238,8 +277,8 @@
 </section>
 <section id="changes-in-v2-4-0-june-5-2025">
 <h2>Changes in v2.4.0 (June 5 2025)<a class="headerlink" href="#changes-in-v2-4-0-june-5-2025" title="Link to this heading"></a></h2>
-<section id="id3">
-<h3>Possible incompatibilities<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
+<section id="id5">
+<h3>Possible incompatibilities<a class="headerlink" href="#id5" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -255,8 +294,8 @@
 </li>
 </ul>
 </section>
-<section id="id4">
-<h3>Deprecated<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
+<section id="id6">
+<h3>Deprecated<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -385,8 +424,8 @@ However, GPU tasks are not supported with current versions of HPX.</p></li>
 </li>
 </ul>
 </section>
-<section id="id5">
-<h3>Fixed<a class="headerlink" href="#id5" title="Link to this heading"></a></h3>
+<section id="id7">
+<h3>Fixed<a class="headerlink" href="#id7" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Data</p>
 <ul>
@@ -411,8 +450,8 @@ Overflows due to MPI-3 restrictions are trapped.</p></li>
 </section>
 <section id="changes-in-v2-3-2-march-11-2025">
 <h2>Changes in v2.3.2 (March 11 2025)<a class="headerlink" href="#changes-in-v2-3-2-march-11-2025" title="Link to this heading"></a></h2>
-<section id="id6">
-<h3>Deprecated<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
+<section id="id8">
+<h3>Deprecated<a class="headerlink" href="#id8" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -431,8 +470,8 @@ Overflows due to MPI-3 restrictions are trapped.</p></li>
 </li>
 </ul>
 </section>
-<section id="id7">
-<h3>Fixed<a class="headerlink" href="#id7" title="Link to this heading"></a></h3>
+<section id="id9">
+<h3>Fixed<a class="headerlink" href="#id9" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>MPI backend</p>
 <ul>
@@ -450,8 +489,8 @@ Overflows due to MPI-3 restrictions are trapped.</p></li>
 </section>
 <section id="changes-in-v2-3-1-february-3-2025">
 <h2>Changes in v2.3.1 (February 3 2025)<a class="headerlink" href="#changes-in-v2-3-1-february-3-2025" title="Link to this heading"></a></h2>
-<section id="id8">
-<h3>Possible incompatibilities<a class="headerlink" href="#id8" title="Link to this heading"></a></h3>
+<section id="id10">
+<h3>Possible incompatibilities<a class="headerlink" href="#id10" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Legion backend</p>
 <ul>
@@ -460,8 +499,8 @@ Overflows due to MPI-3 restrictions are trapped.</p></li>
 </li>
 </ul>
 </section>
-<section id="id9">
-<h3>Deprecated<a class="headerlink" href="#id9" title="Link to this heading"></a></h3>
+<section id="id11">
+<h3>Deprecated<a class="headerlink" href="#id11" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Runtime</p>
 <ul>
@@ -477,8 +516,8 @@ or <code class="docutils literal notranslate"><span class="pre">*_FALSE</span></
 </li>
 </ul>
 </section>
-<section id="id10">
-<h3>Fixed<a class="headerlink" href="#id10" title="Link to this heading"></a></h3>
+<section id="id12">
+<h3>Fixed<a class="headerlink" href="#id12" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Data</p>
 <ul>
@@ -515,8 +554,8 @@ or <code class="docutils literal notranslate"><span class="pre">*_FALSE</span></
 </section>
 <section id="changes-in-v2-3-0-june-20-2024">
 <h2>Changes in v2.3.0 (June 20 2024)<a class="headerlink" href="#changes-in-v2-3-0-june-20-2024" title="Link to this heading"></a></h2>
-<section id="id11">
-<h3>Possible incompatibilities<a class="headerlink" href="#id11" title="Link to this heading"></a></h3>
+<section id="id13">
+<h3>Possible incompatibilities<a class="headerlink" href="#id13" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Topologies</p>
 <ul>
@@ -525,8 +564,8 @@ or <code class="docutils literal notranslate"><span class="pre">*_FALSE</span></
 </li>
 </ul>
 </section>
-<section id="id12">
-<h3>Deprecated<a class="headerlink" href="#id12" title="Link to this heading"></a></h3>
+<section id="id14">
+<h3>Deprecated<a class="headerlink" href="#id14" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -578,8 +617,8 @@ or <code class="docutils literal notranslate"><span class="pre">*_FALSE</span></
 </li>
 </ul>
 </section>
-<section id="id13">
-<h3>New features<a class="headerlink" href="#id13" title="Link to this heading"></a></h3>
+<section id="id15">
+<h3>New features<a class="headerlink" href="#id15" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -650,8 +689,8 @@ or <code class="docutils literal notranslate"><span class="pre">*_FALSE</span></
 </li>
 </ul>
 </section>
-<section id="id14">
-<h3>Fixed<a class="headerlink" href="#id14" title="Link to this heading"></a></h3>
+<section id="id16">
+<h3>Fixed<a class="headerlink" href="#id16" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -714,8 +753,8 @@ or <code class="docutils literal notranslate"><span class="pre">*_FALSE</span></
 </section>
 <section id="changes-in-v2-2-1-july-12-2023">
 <h2>Changes in v2.2.1 (July 12 2023)<a class="headerlink" href="#changes-in-v2-2-1-july-12-2023" title="Link to this heading"></a></h2>
-<section id="id15">
-<h3>Fixed<a class="headerlink" href="#id15" title="Link to this heading"></a></h3>
+<section id="id17">
+<h3>Fixed<a class="headerlink" href="#id17" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Runtime</p>
 <ul>
@@ -742,8 +781,8 @@ namespaces from actions for better readability.</p></li>
 </section>
 <section id="changes-in-v2-2-0-april-14-2023">
 <h2>Changes in v2.2.0 (April 14 2023)<a class="headerlink" href="#changes-in-v2-2-0-april-14-2023" title="Link to this heading"></a></h2>
-<section id="id16">
-<h3>Possible incompatibilities<a class="headerlink" href="#id16" title="Link to this heading"></a></h3>
+<section id="id18">
+<h3>Possible incompatibilities<a class="headerlink" href="#id18" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -757,8 +796,8 @@ namespaces from actions for better readability.</p></li>
 </li>
 </ul>
 </section>
-<section id="id17">
-<h3>Deprecated<a class="headerlink" href="#id17" title="Link to this heading"></a></h3>
+<section id="id19">
+<h3>Deprecated<a class="headerlink" href="#id19" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Runtime</p>
 <ul>
@@ -785,8 +824,8 @@ namespaces from actions for better readability.</p></li>
 </li>
 </ul>
 </section>
-<section id="id18">
-<h3>New features<a class="headerlink" href="#id18" title="Link to this heading"></a></h3>
+<section id="id20">
+<h3>New features<a class="headerlink" href="#id20" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -859,8 +898,8 @@ It may be extended to allow additional types to be used as task parameters or wi
 </li>
 </ul>
 </section>
-<section id="id19">
-<h3>Fixed<a class="headerlink" href="#id19" title="Link to this heading"></a></h3>
+<section id="id21">
+<h3>Fixed<a class="headerlink" href="#id21" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Build</p>
 <ul>
@@ -921,8 +960,8 @@ It may be extended to allow additional types to be used as task parameters or wi
 </section>
 <section id="changes-in-v2-1-0-april-16-2021">
 <h2>Changes in v2.1.0 (April 16 2021)<a class="headerlink" href="#changes-in-v2-1-0-april-16-2021" title="Link to this heading"></a></h2>
-<section id="id20">
-<h3>New features<a class="headerlink" href="#id20" title="Link to this heading"></a></h3>
+<section id="id22">
+<h3>New features<a class="headerlink" href="#id22" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Topologies</p>
 <ul>
@@ -998,8 +1037,8 @@ Some macro arguments become template arguments.</p>
 </li>
 </ul>
 </section>
-<section id="id21">
-<h3>New features<a class="headerlink" href="#id21" title="Link to this heading"></a></h3>
+<section id="id23">
+<h3>New features<a class="headerlink" href="#id23" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Runtime</p>
 <ul>

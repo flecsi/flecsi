@@ -1,5 +1,6 @@
 var NAVTREEINDEX3 =
 {
+"structflecsi_1_1topo_1_1narray__base.html#a8a6287602630db6aeffcb6cf5787a216a6b43bf7e4e4e31440f03b0eac067a14a":[1,5,2,7,9,3],
 "structflecsi_1_1topo_1_1narray__base.html#a8a6287602630db6aeffcb6cf5787a216a78ae2000a3964dd5a903ab9fc5f460f8":[1,5,2,7,9,0],
 "structflecsi_1_1topo_1_1narray__base.html#a8a6287602630db6aeffcb6cf5787a216a97e2e2d0d3ec3488e43f349cea358d15":[1,5,2,7,9,4],
 "structflecsi_1_1topo_1_1narray__base.html#a8a6287602630db6aeffcb6cf5787a216a9c70933aff6b2a6d08c687a6cbb6b765":[1,5,2,7,9,7],
@@ -56,7 +57,7 @@ var NAVTREEINDEX3 =
 "structflecsi_1_1topo_1_1narray__specialization.html#accc088009d44c521706aa98d6387ee21":[1,5,2,8,2],
 "structflecsi_1_1topo_1_1narray__specialization_1_1meta__data.html":[1,5,2,8,0],
 "structflecsi_1_1topo_1_1ntree__base.html":[1,5,3,2],
-"structflecsi_1_1topo_1_1ntree__base.html#a13b47b1446c07c56fd31b11f49afff79":[1,5,3,2,1],
+"structflecsi_1_1topo_1_1ntree__base.html#a5d70f16963eafcd8561b23b580be7f51":[1,5,3,2,1],
 "structflecsi_1_1topo_1_1ntree__base.html#a6093e8217e847bc918937063f6d19ef0":[1,5,3,2,4],
 "structflecsi_1_1topo_1_1ntree__base.html#a6093e8217e847bc918937063f6d19ef0a2b26810565bd469bf0fcda626669d3dc":[1,5,3,2,4,1],
 "structflecsi_1_1topo_1_1ntree__base.html#a6093e8217e847bc918937063f6d19ef0a8bca9a40b6155139ad60d2bf5ad370d3":[1,5,3,2,4,2],
@@ -94,10 +95,11 @@ var NAVTREEINDEX3 =
 "structflecsi_1_1topo_1_1specialization.html":[1,5,15],
 "structflecsi_1_1topo_1_1specialization.html#a15d58b8a0c932e9b47fbb77a7638093f":[1,5,15,1],
 "structflecsi_1_1topo_1_1specialization.html#a2b7d04a7c79675c87feb181a897a1aa0":[1,5,15,4],
+"structflecsi_1_1topo_1_1specialization.html#a37e2b1d0b736e95a5eada3c60eeb4de2":[1,5,15,6],
 "structflecsi_1_1topo_1_1specialization.html#a3976b3c51547fda5c27879ead8964b57":[1,5,15,5],
 "structflecsi_1_1topo_1_1specialization.html#a7992a804f32fdf159badc53fab892591":[1,5,15,2],
 "structflecsi_1_1topo_1_1specialization.html#a7bd05202ab07f41b4efc2aed0f6929f4":[1,5,15,3],
-"structflecsi_1_1topo_1_1specialization.html#ab7006d54d35581f0cd8d8cdfa5e10178":[1,5,15,6],
+"structflecsi_1_1topo_1_1specialization.html#ab7006d54d35581f0cd8d8cdfa5e10178":[1,5,15,7],
 "structflecsi_1_1topo_1_1specialization_1_1mpi__coloring.html":[1,5,15,0],
 "structflecsi_1_1topo_1_1specialization_1_1mpi__coloring.html#a6a6436828d9e2c6b80708d33f9e101c6":[1,5,15,0,1],
 "structflecsi_1_1topo_1_1specialization_1_1mpi__coloring.html#a9484c90f9373c9dd9b0747603c4ee099":[1,5,15,0,0],
@@ -163,7 +165,6 @@ var NAVTREEINDEX3 =
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a0aaa6cff1641de5bfe94ace9e92d544c":[1,5,3,0,7],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a10a23d1b9598a64f5465812ce3856e53":[1,5,3,0,4],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a606f223506db7a0d5993c33324a282a9":[1,5,3,0,14],
-"structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a7db77d0ad68e0e5f350f0d9de931e4be":[1,5,3,0,8],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a7dc1659b600afabdbe4bf12cd33a5d56":[1,5,3,0,11],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a84bf9534c4eb8f3a1ac62ad71e68913b":[1,5,3,0,5],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a8b88e0b26b59f235011f6f5fd520e0aa":[1,5,3,0,12],
@@ -172,6 +173,7 @@ var NAVTREEINDEX3 =
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a9bc69f06ee2e89da72b13c278599f8bc":[1,5,3,0,10],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#aa182334fed79abc5c84b9371ac7f7787":[1,5,3,0,2],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#ab3d19ec88791bf0adaf9ec81524b4350":[1,5,3,0,1],
+"structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#ac5ff50c887afa5fc7be821c1804501b8":[1,5,3,0,8],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#aeb9f2d08cf79b3c9b59662274fb7edd8":[1,5,3,0,0],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#af1ab29f9420eea7b832cd3046378b212":[1,5,3,0,6],
 "structflecsi_1_1topo_1_1topology_3_01Policy_00_01set__base_01_4.html":[1,5,4,2],
@@ -215,7 +217,7 @@ var NAVTREEINDEX3 =
 "structflecsi_1_1util_1_1KDTree.html#a23885d8dfac5f738fe579c91831128c8":[1,7,2,1,3],
 "structflecsi_1_1util_1_1KDTree.html#a38f8ba2ed2db0ae64b36568684882be3":[1,7,2,1,0],
 "structflecsi_1_1util_1_1KDTree.html#affebc0c61f612df925b2eb76152513f9":[1,7,2,1,1],
-"structflecsi_1_1util_1_1Symbol.html":[1,7,19],
+"structflecsi_1_1util_1_1Symbol.html":[1,7,20],
 "structflecsi_1_1util_1_1annotation_1_1context.html":[1,7,0,0],
 "structflecsi_1_1util_1_1annotation_1_1region.html":[1,7,0,2],
 "structflecsi_1_1util_1_1counter.html":[1,7,9],
@@ -247,7 +249,5 @@ var NAVTREEINDEX3 =
 "structflecsi_1_1util_1_1map__base.html":[1,7,16],
 "structflecsi_1_1util_1_1map__base.html#a0d139d2799041ec4bbb64fa9dbc3764d":[1,7,16,5],
 "structflecsi_1_1util_1_1map__base.html#a8d78ec41f6c8536c82c0262425a1a305":[1,7,16,2],
-"structflecsi_1_1util_1_1map__base.html#ab2b38d6edfed3d7e96717ad179dfed6d":[1,7,16,0],
-"structflecsi_1_1util_1_1map__base.html#abcd0d9ce27afabf03e16e5ca2f6f5faf":[1,7,16,4],
-"structflecsi_1_1util_1_1map__base.html#acf131e19012aae0f67b2de960bb59c6a":[1,7,16,3]
+"structflecsi_1_1util_1_1map__base.html#ab2b38d6edfed3d7e96717ad179dfed6d":[1,7,16,0]
 };

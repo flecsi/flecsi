@@ -6,7 +6,7 @@ var searchData=
   ['set_5fdifference_3',['set_difference',['../group__utils.html#gaa2eaf23ac7513e3d7c85c931221a9f2f',1,'flecsi::util']]],
   ['set_5fintersection_4',['set_intersection',['../group__utils.html#gaac2e00fa178362a81350b8db4f95d68b',1,'flecsi::util']]],
   ['set_5funion_5',['set_union',['../group__utils.html#ga79413767c2d651fca84ba7364c6ed621',1,'flecsi::util']]],
-  ['share_5fghosts_6',['share_ghosts',['../structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4.html#a2e4dbf625aa5775f5a5f0a1a881e1a54',1,'flecsi::topo::topology&lt; Policy, ntree_base &gt;::share_ghosts(scheduler &amp;s)'],['../structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4.html#a03914d9710c99ce1bca9928e4954f251',1,'flecsi::topo::topology&lt; Policy, ntree_base &gt;::share_ghosts(typename Policy::slot &amp;ts)']]],
+  ['share_5fghosts_6',['share_ghosts',['../structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4.html#a2e4dbf625aa5775f5a5f0a1a881e1a54',1,'flecsi::topo::topology&lt; Policy, ntree_base &gt;::share_ghosts(scheduler &amp;s)'],['../structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4.html#a0ee58a15118d0e8cc8f2e9bfadc4266d',1,'flecsi::topo::topology&lt; Policy, ntree_base &gt;::share_ghosts(Policy::slot &amp;ts)']]],
   ['shared_7',['shared',['../structflecsi_1_1topo_1_1unstructured__impl_1_1peer__entities.html#ac07e4984a907c25ed6523e0797358419',1,'flecsi::topo::unstructured_impl::peer_entities']]],
   ['shrink_5fto_5ffit_8',['shrink_to_fit',['../structflecsi_1_1data_1_1mutator_3_01ragged_00_01T_00_01P_01_4_1_1row.html#a0164d91f6f2f8d49fd228f159a788e7e',1,'flecsi::data::mutator&lt; ragged, T, P &gt;::row']]],
   ['simple_20data_9',['Simple data',['../group__user.html',1,'']]],

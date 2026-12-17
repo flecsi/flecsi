@@ -46,12 +46,12 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "annotated.html",
-"group__legion-runtime.html#gaa7a0b5fc28afd27d5c38fdfa4a1e0243",
-"structflecsi_1_1data_1_1mutator_3_01sparse_00_01T_00_01P_01_4_1_1row.html#abae6cd3d55419f6d04ab0a16ebf5caa1",
-"structflecsi_1_1topo_1_1narray__base.html#a8a6287602630db6aeffcb6cf5787a216a78ae2000a3964dd5a903ab9fc5f460f8",
-"structflecsi_1_1util_1_1map__base.html#addd08b2318c4f7202fb6cf34766b849f"
+"group__legion-runtime.html#ga700b3d72d33eaae12282c4b2a8ddf4d1",
+"structflecsi_1_1data_1_1mutator_3_01sparse_00_01T_00_01P_01_4_1_1row.html#a774102441e5bebbb8f75fd021eb64b34",
+"structflecsi_1_1topo_1_1narray__base.html#a8a6287602630db6aeffcb6cf5787a216a6b43bf7e4e4e31440f03b0eac067a14a",
+"structflecsi_1_1util_1_1map__base.html#abcd0d9ce27afabf03e16e5ca2f6f5faf"
 ];
 
-var SYNCONMSG = 'click to disable panel synchronization';
-var SYNCOFFMSG = 'click to enable panel synchronization';
-var LISTOFALLMEMBERS = 'List of all members';
+const SYNCONMSG = 'click to disable panel synchronization';
+const SYNCOFFMSG = 'click to enable panel synchronization';
+const LISTOFALLMEMBERS = 'List of all members';

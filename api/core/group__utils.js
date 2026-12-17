@@ -60,6 +60,7 @@ var group__utils =
       [ "operator()", "structflecsi_1_1util_1_1map__base.html#abcd0d9ce27afabf03e16e5ca2f6f5faf", null ],
       [ "bin", "structflecsi_1_1util_1_1map__base.html#a0d139d2799041ec4bbb64fa9dbc3764d", null ]
     ] ],
+    [ "move_optional&lt; T &gt;", "structflecsi_1_1util_1_1move__optional.html", null ],
     [ "offsets", "structflecsi_1_1util_1_1offsets.html", [
       [ "offsets", "structflecsi_1_1util_1_1offsets.html#a7e8a760141ec667bc700fc383f4d33d5", null ],
       [ "offsets", "structflecsi_1_1util_1_1offsets.html#a15be5031183a4cd579f159d9d0a6d071", null ],

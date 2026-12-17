@@ -9,7 +9,7 @@ var group__ntree =
       [ "nodes", "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a84bf9534c4eb8f3a1ac62ad71e68913b", null ],
       [ "bfs", "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#af1ab29f9420eea7b832cd3046378b212", null ],
       [ "dfs", "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a0aaa6cff1641de5bfe94ace9e92d544c", null ],
-      [ "graphviz_draw", "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a7db77d0ad68e0e5f350f0d9de931e4be", null ],
+      [ "graphviz_draw", "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#ac5ff50c887afa5fc7be821c1804501b8", null ],
       [ "special_entities", "structflecsi_1_1topo_1_1topology_1_1access.html#a46c7e53873bd6d165b6e8a8822d2efe1", null ],
       [ "e_keys", "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a9bc69f06ee2e89da72b13c278599f8bc", null ],
       [ "n_keys", "structflecsi_1_1topo_1_1topology_3_01Policy_00_01ntree__base_01_4_1_1access.html#a7dc1659b600afabdbe4bf12cd33a5d56", null ],
@@ -25,7 +25,7 @@ var group__ntree =
         [ "nodes_sizes_", "structflecsi_1_1topo_1_1ntree__base_1_1coloring.html#a232051ce8d842d6f4a18899f56ea5fc1", null ],
         [ "local_hmap_", "structflecsi_1_1topo_1_1ntree__base_1_1coloring.html#a3b648bb000a85ec0854520e8dd827c64", null ]
       ] ],
-      [ "index_spaces", "structflecsi_1_1topo_1_1ntree__base.html#a13b47b1446c07c56fd31b11f49afff79", null ],
+      [ "index_spaces", "structflecsi_1_1topo_1_1ntree__base.html#a5d70f16963eafcd8561b23b580be7f51", null ],
       [ "index_space", "structflecsi_1_1topo_1_1ntree__base.html#a8920981e7c878a8f3e34c3a8b7c0c9a2", [
         [ "nodes", "structflecsi_1_1topo_1_1ntree__base.html#a8920981e7c878a8f3e34c3a8b7c0c9a2a074853153b37947acaee68cdbb8d1546", null ],
         [ "hashmap", "structflecsi_1_1topo_1_1ntree__base.html#a8920981e7c878a8f3e34c3a8b7c0c9a2a44bcada904bd39059a61b69ab56a894d", null ]

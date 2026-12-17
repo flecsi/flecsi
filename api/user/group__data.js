@@ -149,6 +149,7 @@ var group__data =
       [ "operator->", "structflecsi_1_1data_1_1topology__slot.html#af4dec327a6eaf7f57bbe1dda2373b06c", null ],
       [ "colors", "structflecsi_1_1data_1_1topology__slot.html#a27c97040e58856c6f97f83aa06537a66", null ]
     ] ],
+    [ "flecsi::partition_privilege_t", "group__data.html#ga275bc4740c1cc86233934ec17679be07", null ],
     [ "flecsi::privilege", "group__data.html#gab353df4d05111feae11afb61d2b9cda1", [
       [ "flecsi::na", "group__data.html#ggab353df4d05111feae11afb61d2b9cda1a1da1f012b8343b3921ffd893e9f2c944", null ],
       [ "flecsi::ro", "group__data.html#ggab353df4d05111feae11afb61d2b9cda1a32f3a4a7644dad86bdda30a920a5a30b", null ],

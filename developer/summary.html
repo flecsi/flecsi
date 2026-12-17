@@ -4,7 +4,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Internal Summary &mdash; FleCSI 2.4.2 documentation</title>
+  <title>Internal Summary &mdash; FleCSI 2.4.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=3dbc9e18" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=19f00094" />
 
@@ -17,7 +17,7 @@
   
         <script src="../_static/jquery.js?v=5d32c60e"></script>
         <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-        <script src="../_static/documentation_options.js?v=de1351e5"></script>
+        <script src="../_static/documentation_options.js?v=7a6bd5fc"></script>
         <script src="../_static/doctools.js?v=9a2dae69"></script>
         <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/js/theme.js"></script>
@@ -40,7 +40,7 @@
               <img src="../_static/flecsi.png" class="logo" alt="Logo"/>
           </a>
               <div class="version">
-                Version: 2.4.2
+                Version: 2.4.3
               </div>
 <div role="search">
   <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
@@ -399,8 +399,8 @@ FleCSI itself stores in task-local storage only the current Flog tag (<code clas
 <h2>Utilities<a class="headerlink" href="#utilities" title="Link to this heading"></a></h2>
 <p>Since <code class="docutils literal notranslate"><span class="pre">util</span></code> is self-contained and has little internal interaction, there is little need for centralized, prose description.
 However, a few utilities (beyond the serialization already mentioned) have sufficiently wide relevance as to deserve mention.</p>
-<p>Simplified backports of several range utilities from C++20 are provided in <code class="docutils literal notranslate"><span class="pre">array_ref.hh</span></code>.
-The intent is to switch to the <code class="docutils literal notranslate"><span class="pre">std</span></code> versions (with only trivial code changes) when compiler support becomes available.</p>
+<p>Simplified backports of several range utilities are provided in <code class="docutils literal notranslate"><span class="pre">array_ref.hh</span></code>.
+The intent is to switch to the <code class="docutils literal notranslate"><span class="pre">std::ranges</span></code> versions (with only trivial code changes) when compiler support becomes available.</p>
 <p>Fixed-size containers that associate an enumeration value with each element are provided in <code class="docutils literal notranslate"><span class="pre">constant.hh</span></code>.
 The class template <code class="docutils literal notranslate"><span class="pre">key_array</span></code> derives from <code class="docutils literal notranslate"><span class="pre">std::array</span></code>; similarly <code class="docutils literal notranslate"><span class="pre">key_tuple</span></code> derives from <code class="docutils literal notranslate"><span class="pre">std::tuple</span></code>.</p>
 <p>An idiomatic C++ interface for certain MPI routines is provided in <code class="docutils literal notranslate"><span class="pre">mpi.hh</span></code>.

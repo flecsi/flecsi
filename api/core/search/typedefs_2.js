@@ -8,5 +8,6 @@ var searchData=
   ['control_5fpoint_5',['control_point',['../group__control.html#gaba956285b578c3aaae8ecdce24227856',1,'flecsi::run']]],
   ['control_5fpoints_6',['control_points',['../structflecsi_1_1run_1_1control__policy.html#ac4dcf7b5c382a89124e702d5ef7cfe7b',1,'flecsi::run::control_policy']]],
   ['core_7',['core',['../group__topology.html#ga74dbd07ec4478bc703753e0aa1c92568',1,'flecsi::topo']]],
-  ['cycle_8',['cycle',['../structflecsi_1_1run_1_1control__base.html#a9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::control_base::cycle'],['../group__control.html#ga9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::cycle']]]
+  ['cslot_8',['cslot',['../structflecsi_1_1topo_1_1specialization.html#a37e2b1d0b736e95a5eada3c60eeb4de2',1,'flecsi::topo::specialization']]],
+  ['cycle_9',['cycle',['../structflecsi_1_1run_1_1control__base.html#a9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::control_base::cycle'],['../group__control.html#ga9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::cycle']]]
 ];

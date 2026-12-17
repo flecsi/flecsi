@@ -46,11 +46,11 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "annotated.html",
-"group__unit.html#ga01d742efe61844707528333716ee2c06",
-"structflecsi_1_1program__option.html#a47f7ce0d387a768511ff7c1cc7353cbd",
-"structflecsi_1_1topology.html#ad8660741b42d1095e7fbfa19aa082dc5"
+"group__unit.html#ga0132f0c6a5822036440483818727ae26",
+"structflecsi_1_1program__option.html",
+"structflecsi_1_1topology.html#a27c97040e58856c6f97f83aa06537a66"
 ];
 
-var SYNCONMSG = 'click to disable panel synchronization';
-var SYNCOFFMSG = 'click to enable panel synchronization';
-var LISTOFALLMEMBERS = 'List of all members';
+const SYNCONMSG = 'click to disable panel synchronization';
+const SYNCOFFMSG = 'click to enable panel synchronization';
+const LISTOFALLMEMBERS = 'List of all members';

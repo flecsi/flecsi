@@ -176,6 +176,7 @@ var annotated_dup =
         [ "mdcolex", "structflecsi_1_1util_1_1mdcolex.html", "structflecsi_1_1util_1_1mdcolex" ],
         [ "mdspan", "structflecsi_1_1util_1_1mdspan.html", "structflecsi_1_1util_1_1mdspan" ],
         [ "morton_key", "classflecsi_1_1util_1_1morton__key.html", "classflecsi_1_1util_1_1morton__key" ],
+        [ "move_optional", "structflecsi_1_1util_1_1move__optional.html", null ],
         [ "my_key", "structflecsi_1_1util_1_1my__key.html", "structflecsi_1_1util_1_1my__key" ],
         [ "offsets", "structflecsi_1_1util_1_1offsets.html", "structflecsi_1_1util_1_1offsets" ],
         [ "queue", "classflecsi_1_1util_1_1queue.html", "classflecsi_1_1util_1_1queue" ],

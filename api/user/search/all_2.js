@@ -42,6 +42,7 @@ var searchData=
   ['count_39',['count',['../structflecsi_1_1data_1_1mutator_3_01sparse_00_01T_00_01P_01_4_1_1row.html#a1573743b526dc8bac59a76c4cc1c932b',1,'flecsi::data::mutator&lt; sparse, T, P &gt;::row']]],
   ['cpu_40',['cpu',['../structflecsi_1_1exec_1_1cpu.html',1,'flecsi::exec']]],
   ['create_5fplan_41',['create_plan',['../structflecsi_1_1topo_1_1narray__impl_1_1index__definition.html#a9489393c8b045b69e722e1587c6467ba',1,'flecsi::topo::narray_impl::index_definition']]],
-  ['curves_42',['Filling Curves',['../group__fillingcurves.html',1,'']]],
-  ['cycle_43',['cycle',['../structflecsi_1_1run_1_1control__base.html#a9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::control_base::cycle'],['../group__control.html#ga9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::cycle']]]
+  ['cslot_42',['cslot',['../structflecsi_1_1topo_1_1specialization.html#a37e2b1d0b736e95a5eada3c60eeb4de2',1,'flecsi::topo::specialization']]],
+  ['curves_43',['Filling Curves',['../group__fillingcurves.html',1,'']]],
+  ['cycle_44',['cycle',['../structflecsi_1_1run_1_1control__base.html#a9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::control_base::cycle'],['../group__control.html#ga9b102a76468f6aadf593bae78aeb2ea5',1,'flecsi::run::cycle']]]
 ];
