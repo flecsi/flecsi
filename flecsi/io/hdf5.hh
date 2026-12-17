@@ -32,6 +32,16 @@ test(TT &&... tt) {
   return ret;
 }
 
+struct init {
+  init() {
+    test<H5open>();
+  }
+  init(init &&) = delete;
+  ~init() {
+    test<H5close>();
+  }
+};
+
 namespace detail {
 struct id {
   explicit id(hid_t i = H5I_INVALID_HID) noexcept : h(i) {}

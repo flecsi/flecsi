@@ -4,6 +4,7 @@
 #ifndef FLECSI_RUN_LOCAL_CONTEXT_HH
 #define FLECSI_RUN_LOCAL_CONTEXT_HH
 
+#include "flecsi/io/hdf5.hh"
 #include "flecsi/run/context.hh"
 #include "flecsi/util/mpi.hh"
 
@@ -16,6 +17,7 @@ struct dependencies_guard {
 
 private:
   util::mpi::init mpi;
+  io::hdf5::init hdf5;
   Kokkos::ScopeGuard kokkos;
 };
 
