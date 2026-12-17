@@ -15,11 +15,3 @@ flecsi_add_test(hdf5_restart
     test/hdf5_restart.cc
   PROCS 4
 )
-
-if(FLECSI_BACKEND STREQUAL "legion")
-  flecsi_add_test(io_metadata
-    SOURCES
-      test/io_metadata.cc
-    PROCS 2
-  )
-endif()

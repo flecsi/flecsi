@@ -154,29 +154,6 @@ struct datatype : detail::unique<H5Tclose> {
   static datatype copy(hid_t t) {
     return datatype(test<H5Tcopy>(t));
   }
-  static datatype string() {
-    auto ret = copy(H5T_C_S1);
-    test<H5Tset_size>(ret, H5T_VARIABLE);
-    return ret;
-  }
-};
-
-struct string {
-  explicit string(const dataset & d) : dset(d) { // lifetime-bound
-    test<H5Dread>(d, str, H5S_ALL, H5S_ALL, H5P_DEFAULT, &data);
-  }
-  ~string() {
-    test<H5Dvlen_reclaim>(str, dataspace(dset), H5P_DEFAULT, &data);
-  }
-
-  operator char *() const {
-    return data;
-  }
-
-private:
-  datatype str = datatype::string();
-  const dataset & dset;
-  char * data;
 };
 
 // Higher-level interface with group support.
@@ -199,33 +176,6 @@ struct file {
   void close() {
     assert(hdf5_file_id);
     hdf5_file_id.close();
-  }
-
-  void write_string(const std::string & group_name,
-    const std::string & dataset_name,
-    const std::string & str) {
-    const auto filetype = datatype::string();
-    const auto data = str.c_str();
-    test<H5Dwrite>(dataset(group(hdf5_file_id,
-                             group_name.c_str(),
-                             hdf5_groups.insert(group_name).second),
-                     dataset_name.c_str(),
-                     filetype,
-                     dataspace({1})),
-      filetype,
-      H5S_ALL,
-      H5S_ALL,
-      H5P_DEFAULT,
-      &data);
-    test<H5Fflush>(hdf5_file_id, H5F_SCOPE_LOCAL);
-  }
-
-  void read_string(const std::string & group_name,
-    const std::string & dataset_name,
-    std::string & str) {
-    str += string(dataset(
-      group(hdf5_file_id, group_name.c_str(), false), dataset_name.c_str()));
-    test<H5Fflush>(hdf5_file_id, H5F_SCOPE_LOCAL);
   }
 
   void create_dataset(const std::string & field_name,
