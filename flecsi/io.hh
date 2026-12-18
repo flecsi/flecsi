@@ -88,24 +88,29 @@ struct cursor {
   void checkpoint_object(const std::string & name, T && value) const {
     using D = std::remove_reference_t<T>;
     static_assert(W || (!std::is_const_v<D> && std::is_lvalue_reference_v<T>));
-    std::vector<std::byte> buffer;
-    if(W)
-      buffer = util::serial::put_tuple(value);
 
-    hsize_t sz = buffer.size();
+    if constexpr(util::bit_copyable_v<D>)
+      checkpoint(
+        name,
+        std::span(&value, 1),
+        [&]() -> hsize_t { return util::mpi::size(hfile.hcomm); },
+        util::mpi::rank(hfile.hcomm));
+    else {
+      std::vector<std::byte> buffer;
+      if(W)
+        buffer = util::serial::put_tuple(value);
 
-    checkpoint(
-      std::format("{}_sizes", name),
-      std::span(&sz, 1),
-      [&]() -> hsize_t { return util::mpi::size(hfile.hcomm); },
-      util::mpi::rank(hfile.hcomm));
-    if(!W) {
-      buffer.resize(sz);
+      hsize_t sz = buffer.size();
+
+      checkpoint_object(std::format("{}_sizes", name), sz);
+      if(!W) {
+        buffer.resize(sz);
+      }
+      checkpoint(name, std::span(buffer));
+
+      if constexpr(!W)
+        value = util::serial::read(buffer)->get<D>();
     }
-    checkpoint(name, std::span(buffer));
-
-    if constexpr(!W)
-      value = util::serial::read(buffer)->get<D>();
   }
 
   template<typename P>
