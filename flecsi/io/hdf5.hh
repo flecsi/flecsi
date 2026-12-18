@@ -125,10 +125,10 @@ struct group : detail::unique<H5Gclose> {
 };
 
 struct dataset : detail::unique<H5Dclose> {
-  dataset(hid_t l, const char * n, hid_t file, hid_t space)
+  dataset(hid_t l, const char * n, hid_t type, hid_t space)
     : unique(test<H5Dcreate2>(l,
         n,
-        file,
+        type,
         space,
         H5P_DEFAULT,
         H5P_DEFAULT,
