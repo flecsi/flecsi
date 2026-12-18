@@ -52,6 +52,8 @@ struct intervals {
   static auto make(subrow, Color r = run::context::instance().color());
   /// Defined by the backend.
   using Value = decltype(make({}));
+  /// Partially invert \c make.
+  static subrow unmake(const Value &);
 
   /// Derive intervals from the field values in each row of a partition.
   /// \param r region of which to select a subset
@@ -68,9 +70,11 @@ struct copy_engine {
   /// Factory function for the \c Point type.
   /// \param r row
   /// \param i index (within row)
-  static auto point(Color r, util::id i);
+  static auto point(data::point);
   /// Defined by the backend.
-  using Point = decltype(point(0, 0));
+  using Point = decltype(point({}));
+  /// Invert \c point.
+  static data::point unmake(const Point &);
 
   /// Prepare to copy into intervals.
   /// \param id field of type \c Point referring into \a src; must not

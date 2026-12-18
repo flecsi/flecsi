@@ -29,6 +29,12 @@ struct topology<P, global_base> : global_base, data::region, with_cleanup {
   data::region & get_partition() {
     return *this;
   }
+
+  template<bool W>
+  auto checkpoint(const io::cursor<W> &) {
+    if constexpr(W)
+      return coloring(size().second);
+  }
 };
 template<class P>
 using global_category = topology<P, global_base>;

@@ -7,6 +7,7 @@
 #include "flecsi/data/map.hh"
 #include "flecsi/data/topology.hh"
 #include "flecsi/flog.hh"
+#include "flecsi/io.hh"
 #include "flecsi/topo/core.hh"
 #include "flecsi/topo/types.hh"
 #include "flecsi/topo/unstructured/types.hh"
@@ -117,6 +118,26 @@ struct topology<Policy, unstructured_base> : unstructured_base,
 
   /// Field that holds each list of special entity IDs.
   static inline const field<util::id>::definition<array<Policy>> special_field;
+
+  template<bool W>
+  auto checkpoint(const io::cursor<W> & cur) {
+    int c = 0;
+    connect_fields(
+      [&, this](auto & f) {
+        cur.checkpoint_field(*this, std::format("connect_{}", c++), f);
+      },
+      connect_);
+    // registers the sub topologies that hold special field instances
+    special_fields(
+      [&, i = 0](auto & topo) mutable {
+        // topo is the array topology on which special_field is registered
+        cur.checkpoint_array_field(
+          topo, std::format("special_{}", i++), special_field);
+      },
+      typename Policy::entity_lists());
+    if constexpr(W)
+      return checkpoint_impl(cur.get_scheduler(), index_spaces());
+  }
 
 private:
   /*
@@ -252,6 +273,106 @@ private:
       ...);
   }
 
+  template<auto... Value>
+  coloring checkpoint_impl(scheduler & s, util::constants<Value...>) {
+    const auto grp = exec::group::world();
+    coloring c;
+    c.colors = colors();
+    c.color_peers.resize(c.colors);
+    auto lm_meta = data::launch::make(s, *this); // *this only for color count
+    (
+      [&] {
+        auto & idx_space = c.idx_spaces.emplace_back();
+        auto const & cg = cgraph_.template get<Value>();
+        idx_space.partitions.resize(colors());
+        s.execute<get_part_size>(&idx_space.partitions,
+           lm_meta.rebind(get_partition<Value>().sizes())(),
+           grp)
+          .wait();
+
+        auto const & sh = cgraph_shared_.template get<Value>();
+
+        // compute the launch maps for the fields
+        auto clm = data::launch::make(s, ctopo_);
+
+        source_pointers pointers;
+        destination_intervals intervals;
+
+        constexpr PrivilegeCount NP = Policy::template privilege_count<Value>;
+        auto & cp = plan_.template get<Value>();
+        auto ptr_field = cp.ptrs(*this, util::constant<Value>());
+        auto lm = data::launch::make(s, *this);
+        s.execute<get_ptrs<NP>>(lm(ptr_field), &pointers, grp).wait();
+
+        auto itvls_field = cp.itvls();
+        auto lm2 = data::launch::make(s, itvls_field.topology());
+        s.execute<get_dests>(lm2(itvls_field), &intervals, grp).wait();
+
+        s.execute<reconstruct_colors>(
+           &idx_space, cg(clm), sh(clm), &pointers, &intervals, grp)
+          .wait();
+      }(),
+      ...);
+
+    for(auto & is : c.idx_spaces) {
+      for(auto & ic : is.colors) {
+        ic.cnx_allocs.resize(c.idx_spaces.size());
+      }
+
+      for(Color i = 0; i < c.colors; ++i) {
+        c.color_peers[i] = std::max(c.color_peers[i], is.peers[i].size());
+      }
+    }
+
+    get_connectivities_sizes(s, c, connect_);
+
+    return c;
+  }
+
+  template<auto... VV, typename... TT>
+  void get_connectivities_sizes(scheduler & s,
+    unstructured_base::coloring & c,
+    util::key_tuple<util::key_type<VV, TT>...> const & /* deduce pack */) {
+    (
+      [&](TT const & row) { // invoked for each from-entity
+        std::vector<index_color> & ic = c.idx_spaces[index<VV>].colors;
+        for_each(
+          [&](auto v) { // invoked for each to-entity
+            auto & p = row.template get<v.value>()(*this).get_elements();
+            s.execute<get_cnx_size>(&ic,
+               index<v.value>,
+               p.sizes(),
+               exec::group::world(),
+               exec::mapping::block())
+              .wait();
+          },
+          typename TT::keys());
+      }(connect_.template get<VV>()),
+      ...);
+  }
+
+  template<class G, auto... VV, class... TT>
+  static void connect_fields(G && g,
+    util::key_tuple<util::key_type<VV, TT>...> const & fields) {
+    (
+      [&] {
+        auto const & row = fields.template get<VV>();
+        for_each(
+          [&](auto v) { g(row.template get<v.value>()); }, typename TT::keys());
+      }(),
+      ...);
+  }
+
+  template<class T, class... VT>
+  void special_fields(T && t, util::types<VT...>) {
+    (
+      [&] {
+        for(auto & s : special_.template get<VT::value>())
+          t(s);
+      }(),
+      ...);
+  }
+
   template<class F, auto... VV>
   static void for_each(F && f, util::constants<VV...> /* deduce pack */) {
     (f(util::constant<VV>()), ...);
@@ -274,6 +395,7 @@ private:
 
   util::key_array<repartitioned, index_spaces> part_;
   lists<Policy> special_;
+
   // Initializing this depends on the above:
   util::key_array<data::copy_plan, copy_spaces> plan_;
   util::key_array<data::buffers::topology, copy_spaces> ragged_buffers_;

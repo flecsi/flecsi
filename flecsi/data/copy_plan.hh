@@ -210,7 +210,7 @@ struct topology<P, data::detail::buffers_base> : data::detail::buffers_base,
         for(auto & s : c) {
           util::id j = 0;
           for(auto & d : s)
-            ret[d].push_back(data::copy_engine::point(i, j++));
+            ret[d].push_back(data::copy_engine::point({i, j++}));
           ++i;
         }
         return ret;

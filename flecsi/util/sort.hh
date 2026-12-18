@@ -302,7 +302,7 @@ protected:
       for(unsigned int j = 0; j < s.launch().index; ++j)
         icur += copy[c * i + j];
       for(Color j = 0; j < copy[ptr]; ++j)
-        a(cur++) = data::copy_engine::point(i, icur++);
+        a(cur++) = data::copy_engine::point({i, icur++});
     }
   } // set_pointers_task
 

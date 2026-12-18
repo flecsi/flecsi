@@ -617,7 +617,7 @@ private:
     for(auto & m : hcells_multi.accessors())
       for(auto & c : m.span())
         if((IS == entities ? c.is_ent() : c.is_node()) && c.color() != i)
-          a(idx++) = data::copy_engine::point(c.color(), c.idx());
+          a(idx++) = data::copy_engine::point({c.color(), c.idx()});
   }
 
   static void set_entities_ptrs([[maybe_unused]] exec::cpu s,
@@ -629,7 +629,7 @@ private:
     for(util::id j = 0; j < mf->nneighbors_recv; ++j) {
       assert(ids[off + j].first.color() != s.launch().index);
       a(idx++) = data::copy_engine::point(
-        ids[off + j].first.color(), ids[off + j].first.idx());
+        {ids[off + j].first.color(), ids[off + j].first.idx()});
     }
   }
 
@@ -674,7 +674,7 @@ private:
       const util::id off_send =
         std::accumulate(rows[s], rows[s] + me, util::id{0});
       for(util::id k = 0; k < cnt; ++k)
-        a(idx++) = data::copy_engine::point(s, off_send + k);
+        a(idx++) = data::copy_engine::point({s, off_send + k});
     }
   }
 

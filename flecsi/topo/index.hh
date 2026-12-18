@@ -226,6 +226,12 @@ struct topology<P, index_base>
   : index_base, column<P>, with_ragged<P>, with_cleanup {
   topology(scheduler & s, coloring c)
     : column<P>(s, c), topology::with_ragged(s, c) {}
+
+  template<bool W>
+  auto checkpoint(const io::cursor<W> &) {
+    if constexpr(W)
+      return coloring(this->size().first);
+  }
 };
 template<class P>
 using index_category = topology<P, index_base>;
@@ -280,6 +286,18 @@ template<class P>
 struct topology<P, user_base> : user_base, array_category<P>, with_ragged<P> {
   topology(scheduler & s, const coloring & c)
     : array_category<P>(s, c), topology::with_ragged(s, c.size()) {}
+
+  template<bool W>
+  auto checkpoint(const io::cursor<W> & cur);
+
+private:
+  coloring checkpoint(scheduler & s) {
+    return s
+      .execute<*[](resize::Field::accessor<ro> sz) noexcept -> std::size_t {
+        return sz->get();
+      }>(this->sizes())
+      .all();
+  }
 };
 /// Topology category.
 template<class P>

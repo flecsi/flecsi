@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <map>
 #include <set>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -198,6 +199,14 @@ struct unstructured_base : base {
   template<class A>
   using borrow_array = typename A::template map_type<borrow_base::wrap>;
 
+  static void get_part_size(std::vector<std::size_t> * vs,
+    data::multi<topo::resize::Field::accessor<ro>> aa,
+    exec::group::match) noexcept {
+    for(auto [c, sz] : aa.components()) {
+      (*vs)[c] = sz->get();
+    }
+  }
+
   /*
     Using the Mesh Index Space (MIS) ordering, compute intervals,
     and the number of intervals for each color. Also compute the
@@ -243,6 +252,84 @@ struct unstructured_base : base {
     } // for
   } // idx_itvls
 
+  static void reconstruct_colors(
+    topo::unstructured_base::coloring::index_space * is,
+    data::multi<field<util::id, data::ragged>::accessor<ro>> cgraph,
+    data::multi<field<util::id, data::ragged>::accessor<ro>> cgraph_shared,
+    source_pointers * pointers,
+    destination_intervals * intervals,
+    exec::group::match) noexcept {
+
+    const auto ca = cgraph.accessors(), sa = cgraph_shared.accessors();
+    auto si = sa.begin();
+    std::size_t p = 0;
+    is->colors.resize(ca.size());
+
+    decltype(is->peers) local_peers;
+
+    for(auto & ic : is->colors) {
+      auto & pts = (*pointers)[p];
+      auto & itvls = (*intervals)[p];
+      auto si1 = (*si++).begin();
+      auto & peers = local_peers.emplace_back();
+
+      for(auto & [global, g] : pts) {
+        auto valid_ghost = [&](auto lid) {
+          for(auto & [start, stop] : itvls) {
+            if(lid >= start && lid < stop)
+              return true;
+          }
+          return false;
+        };
+
+        // look for at least one valid ghost range
+        bool valid = false;
+        for(auto [lid, rid] : g) {
+          if(valid_ghost(lid)) {
+            valid = true;
+            break;
+          }
+        }
+
+        if(!valid)
+          continue;
+
+        auto & pe = ic.peers[global];
+        auto s = *si1++;
+
+        for(auto [lid, rid] : g) {
+          if(valid_ghost(lid)) {
+            pe.ghost[rid] = lid;
+          }
+        }
+
+        for(auto es : s) {
+          pe.shared.insert(es);
+        }
+      }
+
+      for(auto & [k, v] : ic.peers) {
+        peers.push_back(k);
+      }
+
+      p++;
+
+      is->num_intervals.push_back(ic.ghost_intervals().size());
+    } // for
+    auto global_peers = util::mpi::all_gatherv(local_peers);
+
+    for(auto & rank_peers : global_peers) {
+      for(auto & local : rank_peers) {
+        is->peers.push_back(local);
+      }
+    }
+
+    util::mpi::all_reduce(std::span(is->partitions), MPI_SUM);
+
+    is->num_intervals =
+      util::mpi::concatv(is->num_intervals, {}, MPI_COMM_WORLD);
+  }
+
   static void set_dests(exec::cpu s,
     field<data::intervals::Value>::accessor<wo> a,
     const destination_intervals * intervals,
@@ -258,6 +345,18 @@ struct unstructured_base : base {
     } // for
   }
 
+  static void get_dests(
+    data::multi<field<data::intervals::Value>::accessor<ro>> aa,
+    std::vector<std::vector<data::subrow>> * intervals,
+    exec::group::match) noexcept {
+    for(auto [c, a] : aa.components()) {
+      auto & iv = intervals->emplace_back();
+      for(auto & it : a.span()) {
+        iv.push_back(data::intervals::unmake(it));
+      }
+    } // for
+  }
+
   template<PrivilegeCount N>
   static void set_ptrs(
     field<data::copy_engine::Point>::accessor1<privilege_repeat<wo, N>> a,
@@ -266,8 +365,25 @@ struct unstructured_base : base {
     exec::mapping::point us) noexcept {
     for(auto const & [owner, ghosts] : (*points)[us.local().index]) {
       for(auto const & [local_offset, remote_offset] : ghosts) {
-        a[local_offset] = data::copy_engine::point(owner, remote_offset);
+        a[local_offset] = data::copy_engine::point({owner, remote_offset});
       } // for
+    } // for
+  }
+
+  template<PrivilegeCount N>
+  static void get_ptrs(
+    data::multi<
+      field<data::copy_engine::Point>::accessor1<privilege_repeat<ro, N>>> aa,
+    source_pointers * points,
+    exec::group::match) noexcept {
+    for(auto & a : aa.accessors()) {
+      auto & p = points->emplace_back();
+      std::size_t local_offset = 0;
+      for(auto & ptr : a.span()) {
+        const auto [owner, remote_offset] = data::copy_engine::unmake(ptr);
+        p[owner].emplace_back(local_offset, remote_offset);
+        ++local_offset;
+      }
     } // for
   }
 
@@ -277,6 +393,14 @@ struct unstructured_base : base {
     exec::group::match,
     exec::mapping::point us) noexcept {
     a->set((*vic)[us.local().index].cnx_allocs[is]);
+  }
+
+  static void get_cnx_size(std::vector<index_color> * vic,
+    std::size_t is,
+    resize::Field::accessor<ro> a,
+    exec::group::match,
+    exec::mapping::point us) noexcept {
+    (*vic)[us.local().index].cnx_allocs[is] = a->get();
   }
 
   // resize ragged fields storing communication graph for ghosts

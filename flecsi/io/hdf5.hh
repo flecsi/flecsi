@@ -6,13 +6,17 @@
 #ifndef FLECSI_IO_HDF5_HH
 #define FLECSI_IO_HDF5_HH
 
+#include <cstddef>
+#include <cstdint>
 #include <hdf5.h>
 #include <mpi.h>
 #include <stdexcept>
-#include <string>
+#include <vector>
 
 #include "flecsi/flog.hh"
 #include "flecsi/util/demangle.hh"
+#include "flecsi/util/mpi.hh"
+#include "flecsi/util/serialize.hh"
 
 /// \cond core
 namespace flecsi {
@@ -98,9 +102,7 @@ struct plist : detail::unique<H5Pclose> {
   explicit plist(hid_t cls) : unique(test<H5Pcreate>(cls)) {}
 };
 
-namespace detail {
-// An RAII HDF5 file handle.
-struct file : unique<H5Fclose> {
+struct file : detail::unique<H5Fclose> {
   file() = default;
   file(const char * f, bool create) : file(f, create, H5P_DEFAULT) {}
   file(const char * f, MPI_Comm comm, bool create)
@@ -115,13 +117,16 @@ private:
     : unique(create ? test<H5Fcreate>(f, H5F_ACC_TRUNC, H5P_DEFAULT, pl)
                     : test<H5Fopen>(f, H5F_ACC_RDWR, pl)) {}
 };
-} // namespace detail
 
 struct group : detail::unique<H5Gclose> {
   group(hid_t f, const char * n, bool create)
-    : unique(create
-               ? test<H5Gcreate2>(f, n, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)
-               : test<H5Gopen2>(f, n, H5P_DEFAULT)) {}
+    : unique(create ? [&] {
+        if(H5Lexists(f, n, H5P_DEFAULT)) {
+          return test<H5Gopen2>(f, n, H5P_DEFAULT);
+        }
+        return test<H5Gcreate2>(f, n, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+      }()
+                    : test<H5Gopen2>(f, n, H5P_DEFAULT)) {}
 };
 
 struct dataset : detail::unique<H5Dclose> {
@@ -156,47 +161,103 @@ struct datatype : detail::unique<H5Tclose> {
   }
 };
 
-// Higher-level interface with group support.
-struct file {
-  static file create(const std::string & file_name) {
-    return {{file_name.c_str(), true}};
-  }
-  static file open(const std::string & file_name) {
-    return {{file_name.c_str(), false}};
-  }
+template<typename T>
+struct type_traits;
 
-  static file pcreate(const std::string & file_name, MPI_Comm comm) {
-    return {{file_name.c_str(), comm, true}};
+template<>
+struct type_traits<bool> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_HBOOL;
   }
-  static file popen(const std::string & file_name, MPI_Comm comm) {
-    return {{file_name.c_str(), comm, false}};
-  }
-
-  /// Must not be called repeatedly.
-  void close() {
-    assert(hdf5_file_id);
-    hdf5_file_id.close();
-  }
-
-  void create_dataset(const std::string & field_name,
-    hsize_t nitems,
-    hsize_t item_size) {
-#if 0
-    const group group_id(file_id, (*lr_it).logical_region_name.c_str(), true);
-#endif
-    dataset(hdf5_file_id,
-      field_name.c_str(),
-      datatype::bytes(item_size),
-      dataspace({nitems, 1}));
-
-    test<H5Fflush>(hdf5_file_id, H5F_SCOPE_LOCAL);
-  }
-
-  file(detail::file f) : hdf5_file_id(std::move(f)) {}
-
-  detail::file hdf5_file_id;
-  std::set<std::string> hdf5_groups;
 };
+
+template<>
+struct type_traits<double> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_DOUBLE;
+  }
+};
+
+template<>
+struct type_traits<int8_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT8;
+  }
+};
+
+template<>
+struct type_traits<uint8_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT8;
+  }
+};
+
+template<>
+struct type_traits<int16_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT16;
+  }
+};
+
+template<>
+struct type_traits<uint16_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT16;
+  }
+};
+
+template<>
+struct type_traits<int32_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT32;
+  }
+};
+
+template<>
+struct type_traits<uint32_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT32;
+  }
+};
+
+template<>
+struct type_traits<int64_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT64;
+  }
+};
+
+template<>
+struct type_traits<uint64_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT64;
+  }
+};
+
+template<>
+struct type_traits<float> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_FLOAT;
+  }
+};
+
+namespace detail {
+template<typename T>
+concept has_h5_type = requires { type_traits<T>::h5_type(); };
+} // namespace detail
+
+template<typename T>
+datatype
+get_datatype() {
+  static_assert(util::bit_copyable_v<T>);
+  if constexpr(detail::has_h5_type<T>) {
+    return datatype::copy(type_traits<T>::h5_type());
+  }
+  else {
+    return datatype::bytes(sizeof(T));
+  }
+}
+
 /// \}
 } // namespace io::hdf5
 } // namespace flecsi
