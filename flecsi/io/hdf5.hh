@@ -106,7 +106,7 @@ struct file : unique<H5Fclose> {
   file(const char * f, MPI_Comm comm, bool create)
     : file(f, create, [&] {
         plist ret(H5P_FILE_ACCESS);
-        H5Pset_fapl_mpio(ret, comm, MPI_INFO_NULL);
+        test<H5Pset_fapl_mpio>(ret, comm, MPI_INFO_NULL);
         return ret;
       }()) {}
 
@@ -156,7 +156,7 @@ struct datatype : detail::unique<H5Tclose> {
   }
   static datatype string() {
     auto ret = copy(H5T_C_S1);
-    H5Tset_size(ret, H5T_VARIABLE);
+    test<H5Tset_size>(ret, H5T_VARIABLE);
     return ret;
   }
 };
