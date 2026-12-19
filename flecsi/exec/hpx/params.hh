@@ -81,6 +81,7 @@ protected:
   void visit(future<R> & p, future<R> & f) {
     dependencies(f.backend());
     futures.push_back(f.get_comms());
+    p = f;
     p.silence();
   }
   template<typename R>

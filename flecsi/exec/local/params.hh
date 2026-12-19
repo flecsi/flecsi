@@ -126,6 +126,9 @@ protected:
     static_cast<D &>(*this).template reduce<R, T>(f);
   }
 
+  template<typename R>
+  static void visit(future<R> &) {}
+
 private:
   data::local::storages & storage;
   data::local::storages::size_type index = 0;

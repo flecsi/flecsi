@@ -111,8 +111,8 @@ New features
   * ``flog::flush`` is available in ``flog.hh``.
   * ``flog::add_output_stream`` no longer requires a stream identifier.
 
-Changes in v2.4.3
-+++++++++++++++++
+Changes in v2.4.3 (December 16 2026)
+++++++++++++++++++++++++++++++++++++
 
 Possible incompatibilities
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
