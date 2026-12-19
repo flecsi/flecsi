@@ -193,7 +193,7 @@ struct prefixes : data::partition, prefixes_base {
     const auto s = fld.as<size_request>();
     flog_assert(
       s.size() == 1, "underlying partition must have size 1, not " << s.size());
-    resize(s[0]);
+    resize(s[0].get());
   }
 };
 } // namespace local

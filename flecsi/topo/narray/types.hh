@@ -201,7 +201,7 @@ struct axis_layout {
   /// Return a range of all (local) indices.
   /// \return range of \c util::id
   KOKKOS_INLINE_FUNCTION auto all() const {
-    return util::iota_view({}, extent());
+    return util::indices(extent());
   }
 
   /// The beginning or end index of the logical entities, i.e., the entities

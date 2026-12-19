@@ -189,8 +189,7 @@ KOKKOS_INLINE_FUNCTION auto
 mdiota_view(std::index_sequence<II...>, const RR &... rr) {
   static constexpr std::size_t N = sizeof...(RR);
   return util::transform_view(
-    util::iota_view<range_index>(0, (1 * ... * rr.size())),
-    [rr...](range_index i) {
+    util::indices((1 * ... * rr.size())), [rr...](range_index i) {
       std::array<range_index, N> ret;
       auto p = ret.end();
       ((*--p =

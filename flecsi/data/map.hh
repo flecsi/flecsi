@@ -58,7 +58,7 @@ robin(Color u, Color n) {
 /// \param n number of tasks
 inline Claims
 gather(Color u, Color n) {
-  const util::iota_view v({}, u);
+  const auto v = util::indices(u);
   return {n, {v.begin(), v.end()}};
 }
 

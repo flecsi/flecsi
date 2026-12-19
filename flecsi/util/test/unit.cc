@@ -212,10 +212,9 @@ gpu_unit_test() {
 int
 launch_gpu_unit(exec::accelerator s) noexcept {
   using flecsi::exec::fold::sum;
-  using flecsi::util::iota_view;
   const int num_threads{1};
   return s.executor().reduce<sum, int>(
-    iota_view<int>(0, num_threads),
+    util::indices(num_threads),
     FLECSI_LAMBDA(auto &&, auto op) { op(gpu_unit_test()); });
 }
 

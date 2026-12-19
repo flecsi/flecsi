@@ -14,6 +14,7 @@
 #include "flecsi/util/mpi.hh"
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <optional>
 #include <ranges>
@@ -808,6 +809,20 @@ struct executor_base : private detail::kokkos_base<S> {
       std::forward<C>(c), std::forward<F>(f));
   }
 
+  /// Read a value stored in this executor's memory space.
+  /// \param p \c single accessor, for instance
+  template<std::indirectly_readable P>
+  auto copy(const P & p) const {
+    using R = std::iter_value_t<P>;
+    R ret;
+    Kokkos::deep_copy(this->kok,
+      Kokkos::View<R *, Kokkos::HostSpace>{&ret, 1},
+      Kokkos::View<const R *, typename decltype(this->kok)::memory_space>(
+        std::to_address(p), 1));
+    this->kok.fence();
+    return ret;
+  }
+
   /// Return the Kokkos execution space in use.
   auto kokkos() const {
     return this->kok;
@@ -913,6 +928,10 @@ struct agent : executor_base<S, agent<S>> {
     return threads<0, 0>().named(std::move(n));
   }
 };
+
+struct space_base;
+template<class T>
+concept space_parameter = std::derived_from<T, space_base>;
 
 /// An execution space.
 /// A task is executed in the space it declares as a parameter.

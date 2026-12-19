@@ -531,22 +531,22 @@ private:
   }
 
   static void increase_size_task(resize::Field::accessor<rw> a, util::id v) {
-    a = a.get() + v;
+    a->set(a->get() + v);
   }
 
   static void resize_entities_update_meta_task(resize::Field::accessor<rw> a,
     field<meta_type, data::single>::accessor<rw> mf) noexcept {
-    a = mf->local.ents + mf->nneighbors_recv;
+    a->set(mf->local.ents + mf->nneighbors_recv);
   }
 
   static void copy_sizes_meta_top_tree_task(resize::Field::accessor<wo> a,
     field<meta_type, data::single>::accessor<ro> mf) noexcept {
-    a = mf->local.ents + mf->cp_nents_tt;
+    a->set(mf->local.ents + mf->cp_nents_tt);
   }
 
   static void copy_sizes_meta_task(resize::Field::accessor<wo> a,
     field<meta_type, data::single>::accessor<ro> mf) noexcept {
-    a = mf->local.ents;
+    a->set(mf->local.ents);
   }
 
   template<bool C>
@@ -555,14 +555,15 @@ private:
     field<meta_type, data::single>::accessor<ro> mf,
     field<util::id>::accessor<ro, na> b) noexcept {
     const auto color = s.launch().index;
-    a = (C ? mf->local.ents : 0) + b[color] +
-        std::accumulate(b.span().begin() + s.launch().size, b.span().end(), 0);
+    a->set(
+      (C ? mf->local.ents : 0) + b[color] +
+      std::accumulate(b.span().begin() + s.launch().size, b.span().end(), 0));
   }
 
   template<index_space E = entities>
   static void copy_sizes_top_tree_task(resize::Field::accessor<wo> a,
     future<std::array<util::gid, 2>> b) noexcept {
-    a = b.get()[E != entities];
+    a->set(b.get()[E != entities]);
   }
 
   // Return the number of entities/nodes for local, top tree and ghosts
@@ -641,7 +642,7 @@ private:
     const auto mid = sp.begin() + s.launch().size;
     const util::id recv = std::accumulate(mid, sp.end(), util::id{0});
     mf.get().*M = recv;
-    a = std::accumulate(sp.begin(), mid, util::id{0}) + recv;
+    a->set(std::accumulate(sp.begin(), mid, util::id{0}) + recv);
   }
 
   static void set_dests_neighbors(exec::cpu s,
@@ -1262,8 +1263,7 @@ public:
   template<ptype_t PT = ptype_t::exclusive>
   KOKKOS_INLINE_FUNCTION auto entities() const {
     if constexpr(PT == ptype_t::exclusive) {
-      return make_ids<index_space::entities>(
-        util::iota_view<util::id>(0, mf->local.ents));
+      return make_ids<index_space::entities>(util::indices(mf->local.ents));
     }
     else if constexpr(PT == ptype_t::ghost) {
       // Ghosts starts from local to end
@@ -1273,7 +1273,7 @@ public:
     else {
       // Iterate on all
       return make_ids<index_space::entities>(
-        util::iota_view<util::id>(0, e_keys.span().size()));
+        util::indices(e_keys.span().size()));
     }
   }
 
@@ -1324,8 +1324,7 @@ public:
   template<ptype_t PT = ptype_t::exclusive>
   auto nodes() const {
     if constexpr(PT == ptype_t::exclusive)
-      return make_ids<index_space::nodes>(
-        util::iota_view<util::id>(0, mf->local.nodes));
+      return make_ids<index_space::nodes>(util::indices(mf->local.nodes));
     else if constexpr(PT == ptype_t::ghost)
       // Ghosts starts from local to end
       return make_ids<index_space::entities>(util::iota_view<util::id>(
@@ -1333,7 +1332,7 @@ public:
     else
       // Iterate on all
       return make_ids<index_space::entities>(
-        util::iota_view<util::id>(0, mf->local.nodes + mf->top_tree));
+        util::indices(mf->local.nodes + mf->top_tree));
   }
 
   /// Get nodes belonging to a node.

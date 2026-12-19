@@ -49,13 +49,18 @@ struct mesh_topology
     KOKKOS_INLINE_FUNCTION base::axis_info axis() const {
       return B::template axis<mesh_topology::vertices, A>();
     }
+    template<mesh_topology::axis A>
+    base::axis_info axis(auto s) const {
+      return B::template axis<mesh_topology::vertices, A>(s);
+    }
 
     template<mesh_topology::axis A>
     KOKKOS_INLINE_FUNCTION auto vertices() const {
-      // The outermost layer is either ghosts or fixed boundaries:
-      return flecsi::topo::make_ids<mesh_topology::vertices>(
-        flecsi::util::iota_view<flecsi::util::id>(
-          1, axis<A>().layout.extent() - 1));
+      return vertices(axis<A>());
+    }
+    template<mesh_topology::axis A>
+    auto vertices(auto s) const {
+      return vertices(axis<A>(s));
     }
 
     template<mesh_topology::axis A>
@@ -73,6 +78,13 @@ struct mesh_topology
     template<mesh_topology::axis A>
     KOKKOS_INLINE_FUNCTION auto black(flecsi::util::id row) const {
       return red<A>(row + 1);
+    }
+
+  private:
+    KOKKOS_INLINE_FUNCTION static auto vertices(const base::axis_info & a) {
+      // The outermost layer is either ghosts or fixed boundaries:
+      return flecsi::topo::make_ids<mesh_topology::vertices>(
+        flecsi::util::iota_view<flecsi::util::id>(1, a.layout.extent() - 1));
     }
   }; // struct interface
 

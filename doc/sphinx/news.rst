@@ -32,6 +32,7 @@ Deprecated
     * ``row::shrink_to_fit`` |mdash| omit when using ``mutator::reserve``
 
   * ``total`` and ``span`` in ``ragged`` accessors |mdash| use ``std::ranges::join_view``
+  * That ``size_request`` is convertible from and to an integer |mdash| use its explicit interface
 
 * Execution
 
@@ -42,10 +43,16 @@ Deprecated
 
   * ``mpi_coloring`` |mdash| construct ``coloring`` objects directly, possibly with :ref:`strong` to access non-field data
   * ``resize::policy`` and ``with_size::growth`` |mdash| use ``repartition::resize_with`` (which works with ``reserve`` for ragged/sparse mutators)
+  * Using ``access::entities`` (in ``unstructured``) or ``access::axis`` (in ``narray``) without arguments on the host for a GPU task |mdash| pass an execution space
+  * ``access::policy_meta`` (in ``narray``) |mdash| use ``access::policy`` and possibly ``executor_base::copy``
 
 * Logging
 
   * ``flog::add_output_stream(std::string const&, std::ostream&, bool)`` |mdash| use ``flog::add_output_stream(std::ostream&, bool)``
+
+* Utilities
+
+  * ``util::iota_view`` |mdash| use ``std::ranges::iota_view``
 
 New features
 ^^^^^^^^^^^^
@@ -63,6 +70,7 @@ New features
 
   * ``params_tag`` is a base class for user-defined classes that are a composition of task-parameter types (like field accessors).
   * ``arg_tag`` is a base class for user-defined classes that specifiy custom handling as a task argument.
+  * ``size_request`` is the element type of the fields that store index-space sizes.
   * ``field::definition::Reference`` is the type of field references obtained from the field definition.
 
 * Execution
@@ -82,16 +90,21 @@ New features
 
 * Topologies
 
+  * ``access::entities`` (in ``unstructured``) and ``access::axis`` (in ``narray``) accept an execution space for use in GPU tasks.
+  * ``access::policy`` (in ``narray``) provides access to specialization data without implicitly copying from the device.
   * ``topo::repartition::resize_with`` applies sizes chosen by a callable.
   * ``topo::resize::Reference`` is the type of field references for the sizes field.
     
 * On-node parallelism
 
+  * ``executor_base::copy`` reads a value from a memory space to be used on the host.
   * ``executor_base::kokkos`` returns the Kokkos execution space object used for launching kernels.
 
 * Utilities
 
   * ``util::stride_view`` emulates the C++23 feature.
+  * ``util::iota_view`` is a **deprecated** approximation of ``std::ranges::iota_view``, provided for compatibility.
+  * ``util::indices``, from C++26, creates an ``iota_view`` up to a limit.
 
 * Logging
 

@@ -64,7 +64,7 @@ private:
     const auto extent = std::move(f)(run::context::instance().color());
     if(extent > std::numeric_limits<util::id>::max())
       flog_fatal("color too large for util::id type");
-    a = extent;
+    a->set(extent);
   }
 
   static bool resize_required(resize::Field::accessor<ro> sz) noexcept {

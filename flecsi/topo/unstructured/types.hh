@@ -276,7 +276,7 @@ struct unstructured_base : base {
     resize::Field::accessor<wo> a,
     exec::group::match,
     exec::mapping::point us) noexcept {
-    a = (*vic)[us.local().index].cnx_allocs[is];
+    a->set((*vic)[us.local().index].cnx_allocs[is]);
   }
 
   // resize ragged fields storing communication graph for ghosts
@@ -284,7 +284,7 @@ struct unstructured_base : base {
     resize::Field::accessor<wo> a,
     exec::group::match,
     exec::mapping::point us) noexcept {
-    a = (*vic)[us.local().index].ghosts().size();
+    a->set((*vic)[us.local().index].ghosts().size());
   } // cgraph_size
 
   // resize ragged fields storing communication graph for shared
@@ -296,7 +296,7 @@ struct unstructured_base : base {
     for(auto & p : (*vic)[us.local().index].peers) {
       count += p.second.shared.size();
     }
-    a = count;
+    a->set(count);
   } // cgraph_shared_size
 
   template<typename T, PrivilegeCount N>

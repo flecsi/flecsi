@@ -12,7 +12,7 @@ const ints::definition<canon, canon::cells> rag;
 // This special field type is predefined for this purpose.
 void
 allocate(topo::resize::Field::accessor<wo> a) noexcept {
-  a = 6;
+  a->set(6);
 }
 
 // Use wo to initialize any field.
