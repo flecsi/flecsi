@@ -272,16 +272,19 @@ struct scan {
   auto get_tuple() const {
     return std::tuple<TT...>{get<TT>()...};
   }
-  /// Construct a \c std::vector from a size and then elements.
-  /// \tparam S size type
-  template<class T, class S = typename std::vector<T>::size_type>
-  auto get_vector() const {
-    auto n = get<S>();
+  template<class T>
+  auto get_vector(std::vector<T>::size_type n) const {
     std::vector<T> ret;
     ret.reserve(n);
     while(n--)
       ret.push_back(get<T>());
     return ret;
+  }
+  /// Construct a \c std::vector from a size and then elements.
+  /// \tparam S size type
+  template<class T, class S = typename std::vector<T>::size_type>
+  auto get_vector() const {
+    return get_vector<T>(get<S>());
   }
 
   /// Use bytes.

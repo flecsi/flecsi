@@ -962,12 +962,7 @@ all_gatherv(const T & t, MPI_Comm comm = MPI_COMM_WORLD) {
       MPI_BYTE,
       comm));
 
-    result.reserve(size);
-
-    serial::read s(v.data);
-    for(int r = 0; r < size; ++r) {
-      result.push_back(*s);
-    } // for
+    result = serial::read(v.data)->get_vector<T>(size);
   }
 
   return result;
