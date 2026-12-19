@@ -9,8 +9,8 @@ namespace poisson {
 namespace task {
 
 void io(flecsi::exec::cpu,
-  mesh::accessor<flecsi::ro> m,
-  flecsi::field<double>::accessor<flecsi::ro, flecsi::na> ua,
+  mesh::accessor m,
+  mesh::field::accessor<flecsi::ro, flecsi::na> ua,
   const std::string & filebase) noexcept;
 
 } // namespace task

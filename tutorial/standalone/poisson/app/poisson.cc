@@ -14,9 +14,15 @@
 
 int
 main(int argc, char ** argv) {
+  flecsi::getopt g;
+  try {
+    g(argc, argv);
+  }
+  catch(std::logic_error const & e) {
+    std::cerr << e.what() << '\n' << g.usage(argc ? argv[0] : "");
+    return 1;
+  }
   flecsi::util::annotation::rguard<main_region> main_guard;
-
-  flecsi::getopt()(argc, argv);
   const flecsi::run::dependencies_guard dg;
   flecsi::run::config cfg;
 #if FLECSI_BACKEND == FLECSI_BACKEND_legion
