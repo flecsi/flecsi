@@ -40,7 +40,7 @@ template<auto V, auto... VV>
 constexpr const auto & first_constant<V, VV...> = V;
 } // namespace detail
 
-// Non-type template parameters must be fixed-size through C++20, so we must
+// Non-type template parameters must be fixed-size through C++26, so we must
 // use a type to hold an arbitrary amount of information, but there's no need
 // to convert each to a type separately.
 template<auto... VV>

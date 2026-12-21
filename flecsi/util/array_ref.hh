@@ -25,7 +25,7 @@ namespace util {
 /// \ingroup utils
 /// \{
 
-/// A workalike for std::span from C++20 (only dynamic-extent, without ranges
+/// A workalike for \c std::span (only dynamic-extent, without ranges
 /// support).
 /// \gpu.
 template<class T>
@@ -509,7 +509,7 @@ mdspan(T *, std::array<U, D>) -> mdspan<T, D>;
 /// \addtogroup ranges
 /// \{
 
-/// A very simple emulation of std::ranges::iota_view from C++20.
+/// A very simple emulation of \c std::ranges::iota_view.
 /// \gpu.
 /// \deprecated Use the standard-library version.
 template<class I>
@@ -773,7 +773,7 @@ private:
   }
 };
 
-/// A very simple emulation of std::ranges::transform_view from C++20.
+/// A very simple emulation of std::ranges::transform_view.
 /// \gpu.
 template<class C, class F>
 struct transform_view {
@@ -961,7 +961,7 @@ stride_view(R && r,
 }
 
 /// A view of part of a range.  Analogous to a combination of
-/// \c std::take_view and \c std::drop_view from C++20.
+/// \c std::take_view and \c std::drop_view.
 ///
 /// \gpu.
 template<class R>
@@ -1014,7 +1014,7 @@ private:
   difference_type n;
 };
 
-/// A simple subset of \c std::ranges::transform from C++20.
+/// A simple subset of \c std::ranges::transform.
 /// \gpu{function}.
 /// \param s source range
 /// \param d destination iterator
@@ -1025,7 +1025,7 @@ transform(S && s, D d, F && f) {
     *d = f(std::forward<decltype(x)>(x)), ++d;
 }
 
-/// A subset of \c std::ranges::partition_point from C++20.
+/// A subset of \c std::ranges::partition_point.
 /// \gpu{function}.
 /// \param r random-access range
 /// \return an iterator to the first element for which \a f returns \c false

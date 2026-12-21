@@ -329,8 +329,8 @@ Utilities
 Since ``util`` is self-contained and has little internal interaction, there is little need for centralized, prose description.
 However, a few utilities (beyond the serialization already mentioned) have sufficiently wide relevance as to deserve mention.
 
-Simplified backports of several range utilities from C++20 are provided in ``array_ref.hh``.
-The intent is to switch to the ``std`` versions (with only trivial code changes) when compiler support becomes available.
+Simplified backports of several range utilities are provided in ``array_ref.hh``.
+The intent is to switch to the ``std::ranges`` versions (with only trivial code changes) when compiler support becomes available.
 
 Fixed-size containers that associate an enumeration value with each element are provided in ``constant.hh``.
 The class template ``key_array`` derives from ``std::array``; similarly ``key_tuple`` derives from ``std::tuple``.
