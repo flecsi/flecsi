@@ -482,7 +482,7 @@ send(std::span<T> t, const AA &... aa) {
 template<auto & M = FLECSI_MPI_C(MPI_Send), class T, class... AA>
 void
 send(const T & t, const AA &... aa) {
-  send<M>(std::span([&t] {
+  send<M>(std::span([&t]() -> const auto { // evade borrowed_range check
     if constexpr(bit_assignable_v<T>) {
       static_assert(
         bit_copyable_v<T>, "recv would be ambiguous; send with span");
