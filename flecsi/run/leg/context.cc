@@ -130,6 +130,11 @@ context_t::start(const std::function<int()> & action, bool check_args) {
 } // context_t::start
 
 void
+context_t::register_group_shard(Color g) {
+  mpi_mapper_t::register_group_shard(g);
+}
+
+void
 param_locker::run() {
   task_idx i;
   const auto b = [&] { util::mpi::bcast(std::span(&i, 1), 0, comm); };

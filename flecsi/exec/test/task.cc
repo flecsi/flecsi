@@ -204,6 +204,23 @@ over(exec::group::match,
   return 2 * t.index - t.size + 1 + !t.index;
 }
 
+[[maybe_unused]] int
+block_on_group(exec::cpu s,
+  exec::group::match,
+  exec::mapping::point p,
+  std::vector<int> ranks,
+  exec::launch_domain d) noexcept {
+  UNIT("TASK") {
+    const auto i = s.launch().index;
+    const util::equal_map m(d.size_, ranks.size());
+    const auto idx = m.bin(i);
+    ASSERT_LT(idx, ranks.size());
+    EXPECT_EQ(run::context::instance().process(), Color(ranks[idx]));
+    EXPECT_EQ(p.local().size, m[idx].size());
+    EXPECT_EQ(p.local().index, i - m(idx));
+  };
+}
+
 // Point task i must run on world rank ranks[i].
 // An empty optional group is fine as long as a real group is also present.
 [[maybe_unused]] int
@@ -471,6 +488,17 @@ task_driver(scheduler & s) {
                   sparse,
                   exec::launch_domain{Color(sparse.size())}),
         0);
+
+      // More point tasks than group members, on a proper subgroup.
+      const auto blocked = [&](const std::vector<int> & ranks, Color n) {
+        return s.test<block_on_group>(exec::on,
+          sub(ranks),
+          exec::mapping::block(),
+          ranks,
+          exec::launch_domain{n});
+      };
+      EXPECT_EQ(blocked(sparse, 5), 0);
+      EXPECT_EQ(blocked({2, 0}, 3), 0);
     }
 #endif
 

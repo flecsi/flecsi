@@ -106,6 +106,11 @@ protected:
     s = s.make(c.colors(), c.color());
   }
 
+  static void visit(mapping::point & p) {
+    // MPI/HPX backends support only per-process index launches
+    p.bind(space_base::tasks::make(1, 0));
+  }
+
   template<typename T, Privileges P>
   void visit(data::accessor<data::raw, T, P> & a) {
     if(const data::local::field & f = next_storage()) // for borrow

@@ -1079,21 +1079,14 @@ inline constexpr on_t on;
 ///   shared.
 /// \remark A task with only a \c comm::ref and \c point as parameters will
 ///   have zero point tasks for want of constraints.
-struct mapping::point : data::send_tag, data::bind_tag {
+struct mapping::point : data::bind_tag {
   /// Information about the point tasks on this process.
   const space_base::tasks & local() const {
     return loc;
   }
 
-  template<class F>
-  void send(F && f) {
-    space_base::tasks t{};
-    f(t, [](const mapping &) { return nullptr; });
-    if(t.size) {
-      const util::equal_map m(t.size, run::context::instance().processes());
-      const auto [us, i] = m.invert(t.index);
-      loc = loc.make(m[us].size(), i);
-    }
+  void bind(space_base::tasks t) {
+    loc = t;
   }
 
 private:

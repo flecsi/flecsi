@@ -146,6 +146,7 @@ task_wrapper(const Legion::Task * task,
   Legion::Runtime * runtime) noexcept {
   using Params = typename L::Params;
   auto & c = run::context::instance();
+  const auto exec = c.params.execute(run::index(*task));
 
   const auto call = [&](auto & p) {
     auto && ours = [&p]() -> decltype(auto) {
@@ -157,8 +158,13 @@ task_wrapper(const Legion::Task * task,
       else
         return bind_tuple(p.params);
     }();
-    bind_parameters<L::proc>(
-      ours, runtime, context, regions, task->futures, p.which);
+    bind_parameters<L::proc>(ours,
+      runtime,
+      context,
+      regions,
+      task->futures,
+      p.which,
+      exec.get_group() ? exec.get_group()->size() : 0);
     const auto f = [&] { return L::call(std::forward<decltype(ours)>(ours)); };
     if constexpr(L::mpi) {
       if constexpr(std::is_void_v<typename L::Return>)
@@ -174,13 +180,12 @@ task_wrapper(const Legion::Task * task,
   };
 
   if constexpr(L::sync) {
-    flog_assert(!task->arglen, "unexpected task arguments");
     return call(*static_cast<parameters<Params> *>(c.sync_params));
   }
-  else
-    return call(c.params.execute(run::index(*task))
-        .get<parameters<
-          typename L::protocol::template param_storage_t<Params>>>());
+  else {
+    return call(exec.get<
+      parameters<typename L::protocol::template param_storage_t<Params>>>());
+  }
 }
 
 // Special task that consumes parameters without checking type
