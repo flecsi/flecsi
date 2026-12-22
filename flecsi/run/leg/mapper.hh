@@ -182,12 +182,10 @@ public:
     Legion::Mapping::Mapper::TaskOptions & output) override {
     DefaultMapper::select_task_options(ctx, task, output);
     // Mysteriously, the top-level task has 16 bytes of argument.
-    if(task.arglen == sizeof(task_idx)) {
+    if(auto idx = try_idx(task))
       if(auto group =
            run::context::instance().params.map(run::index(task)).get_group();
         group && node_id < static_cast<std::size_t>(group->size())) {
-        // Prevent tracing to preserve group semantics.
-        output.memoize = false;
         const int id = node_id;
         int world_rank;
         MPI_Group_translate_ranks(*group, 1, &id, world, &world_rank);
@@ -196,7 +194,18 @@ public:
         output.initial_proc =
           node_id == space ? local_cpus[0] : remote_cpus[space];
       }
-    }
+  }
+
+  void memoize_operation(const Legion::Mapping::MapperContext ctx,
+    const Legion::Mappable & mappable,
+    const MemoizeInput & input,
+    MemoizeOutput & output) override {
+    DefaultMapper::memoize_operation(ctx, mappable, input, output);
+    if(const Legion::Task * const task = mappable.as_task())
+      if(auto idx = try_idx(*task))
+        if(run::context::instance().params.try_get_group_size(*idx))
+          // Prevent tracing to preserve group semantics.
+          output.memoize = false;
   }
 
   /// Implement \c gpu and \c omp tags and reuse or create
