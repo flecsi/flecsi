@@ -85,7 +85,7 @@ struct vector { // for *v functions
     sz.emplace_back(s);
     data.resize(n + s);
     auto * p = data.data() + n;
-    serial::put(p, t);
+    serial::emit{p}(t);
   }
 };
 
@@ -539,7 +539,7 @@ recv(int src, int tag, MPI_Comm comm) {
               test(FLECSI_MPI_C(MPI_Get_count)(&s, MPI_BYTE, &c));
               std::vector<std::byte> v(c);
               test(FLECSI_MPI_C(MPI_Mrecv)(v.data(), c, MPI_BYTE, &m, &s));
-              return serial::get1<T>(v.data());
+              return serial::read(v)->get<T>();
             }
           }(),
     s};
@@ -680,7 +680,7 @@ one_to_allv(R && r, MPI_Comm comm = MPI_COMM_WORLD) {
       0,
       comm));
 
-    return rank ? serial::get1<return_type>(v.data.data()) : std::move(*mine);
+    return rank ? serial::read(v.data)->get<return_type>() : std::move(*mine);
   }
 } // one_to_allv
 
@@ -895,8 +895,10 @@ all_to_allv(R && r, MPI_Comm comm = MPI_COMM_WORLD) {
     for(int r = 0; r < size; ++r) {
       if(r == rank)
         result.push_back(std::move(*mine));
-      else
-        result.push_back(serial::get1<return_type>(p + recv.off[r]));
+      else {
+        auto q = p + recv.off[r];
+        result.push_back(serial::scan(q).get<return_type>());
+      }
     } // for
   }
 
@@ -948,7 +950,7 @@ all_gatherv(const T & t, MPI_Comm comm = MPI_COMM_WORLD) {
     v.data.resize(v.off.back() + v.sz.back());
     {
       std::byte * p = v.data.data() + v.off[rank];
-      serial::put(p, t);
+      serial::emit{p}(t);
     }
 
     test(FLECSI_MPI_C(MPI_Allgatherv)(MPI_IN_PLACE,
@@ -962,9 +964,9 @@ all_gatherv(const T & t, MPI_Comm comm = MPI_COMM_WORLD) {
 
     result.reserve(size);
 
-    auto p = std::as_const(v).data.data();
+    serial::read s(v.data);
     for(int r = 0; r < size; ++r) {
-      result.push_back(serial::get<T>(p));
+      result.push_back(*s);
     } // for
   }
 

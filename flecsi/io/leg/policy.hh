@@ -42,12 +42,11 @@ checkpoint_task(const Legion::Task * task,
 
   const int point = task->index_point.point_data[0];
 
-  const std::byte * task_args = (const std::byte *)task->args;
+  util::serial::read r(
+    {static_cast<const std::byte *>(task->args), task->arglen});
 
-  const auto field_size_map_vector =
-    util::serial::get<std::vector<FieldSizes>>(task_args);
-  const auto fname =
-    util::serial::get<std::string>(task_args) + std::to_string(point);
+  const std::vector<FieldSizes> field_size_map_vector = *r;
+  const auto fname = r->get<std::string>() + std::to_string(point);
 
   F checkpoint_file({});
   if constexpr(A) {
@@ -198,9 +197,9 @@ struct io_interface {
     }
     // These arguments passed manually are the wrong size to cause the mapper
     // to try to manage them as user task parameters.
-    const auto task_args = serial::buffer([&](auto & p) {
-      serial::put(p, field_size_map_vector);
-      serial::put(p, file_name);
+    const auto task_args = serial::write::buffer([&](auto w) {
+      w(field_size_map_vector);
+      w(file_name);
     });
 
     const auto task_id =

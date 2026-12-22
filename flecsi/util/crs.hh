@@ -128,12 +128,11 @@ operator<<(std::ostream & stream, crs const & graph) {
 template<>
 struct util::serial::traits<util::crs> {
   using type = util::crs;
-  template<class P>
-  static void put(P & p, const type & c) {
-    serial::put(p, c.offsets, c.values);
+  static void put(auto w, const type & c) {
+    w(c.offsets);
+    w(c.values);
   }
-  static type get(const std::byte *& p) {
-    const cast r{p};
+  static type get(scan r) {
     return type{r, r};
   }
 };

@@ -25,8 +25,8 @@ namespace run {
 
 inline auto
 index(const Legion::Task & t) {
-  const auto p = static_cast<const std::byte *>(t.args);
-  return util::serial::get1<run::task_idx>(p, p + t.arglen);
+  return util::serial::read({static_cast<const std::byte *>(t.args), t.arglen})
+    ->get<run::task_idx>();
 }
 
 namespace mapper {

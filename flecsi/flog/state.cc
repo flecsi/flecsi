@@ -139,8 +139,8 @@ state::send_to_one(bool last, MPI_Comm c) {
       for(Color p = 1; p < processes_; ++p) {
 
         if(source_process_ == all_processes || p == source_process_) {
-          auto remote_packets =
-            util::serial::get1<decltype(packets_)>(buffer.data() + offsets[p]);
+          const std::byte * q = buffer.data() + offsets[p];
+          auto remote_packets = util::serial::scan(q).get<decltype(packets_)>();
 
           packets_.insert(packets_.end(),
             std::move_iterator(remote_packets.begin()),

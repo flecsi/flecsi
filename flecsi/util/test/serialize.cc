@@ -25,21 +25,21 @@ sanity(flecsi::scheduler &) {
     } // scope
 
     {
-      const auto * p = data.data();
+      serial::read r(data);
 
-      const auto v = serial::get<std::vector<bool>>(p);
+      const std::vector<bool> v = *r;
       ASSERT_FALSE(v[0]);
       ASSERT_TRUE(v[1]);
 
-      const auto m = serial::get<std::map<int, int>>(p);
+      const std::map<int, int> m = *r;
       ASSERT_EQ(m.at(0), 1u);
       ASSERT_EQ(m.at(1), 0u);
 
-      const auto um = serial::get<std::unordered_map<int, int>>(p);
+      const std::unordered_map<int, int> um = *r;
       ASSERT_EQ(um.at(2), 1u);
       ASSERT_EQ(um.at(3), 2u);
 
-      const auto s = serial::get<std::set<int>>(p);
+      const std::set<int> s = *r;
       ASSERT_NE(s.find(0), s.end());
       ASSERT_NE(s.find(1), s.end());
       ASSERT_NE(s.find(2), s.end());
@@ -89,13 +89,13 @@ user_type(flecsi::scheduler &) {
     } // scope
 
     {
-      const auto * p = data.data();
+      serial::read r(data);
 
-      ASSERT_EQ(serial::get<type_t>(p).id(), 0u);
-      ASSERT_EQ(serial::get<type_t>(p).id(), 1u);
-      ASSERT_EQ(serial::get<type_t>(p).id(), 2u);
-      ASSERT_EQ(serial::get<type_t>(p).id(), 3u);
-      ASSERT_EQ(serial::get<type_t>(p).id(), 4u);
+      ASSERT_EQ(r->get<type_t>().id(), 0u);
+      ASSERT_EQ(r->get<type_t>().id(), 1u);
+      ASSERT_EQ(r->get<type_t>().id(), 2u);
+      ASSERT_EQ(r->get<type_t>().id(), 3u);
+      ASSERT_EQ(r->get<type_t>().id(), 4u);
     } // scope
   };
 } // user_type
@@ -203,7 +203,7 @@ simple_context(flecsi::scheduler &) {
     context.clear();
 
     {
-      context = serial::get1<simple_context_t>(data.data());
+      context = serial::read(data)->get<simple_context_t>();
 
       auto & element_map = context.element_map();
 
