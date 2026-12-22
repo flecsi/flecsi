@@ -80,10 +80,7 @@ struct future<R, exec::launch_type_t::index> : detail::future_index {
 
   [[deprecated("pass to a task or use all")]] [[nodiscard]] R
   get(Color index = 0, bool = false) {
-    const auto b = [&](R & r) {
-      util::mpi::test(
-        MPI_Bcast(&r, 1, util::mpi::type<R>(), index, MPI_COMM_WORLD));
-    };
+    const auto b = [&](R & r) { util::mpi::bcast(std::span(&r, 1), index); };
     if(run::context::instance().process() == index) {
       b(result);
       return result;

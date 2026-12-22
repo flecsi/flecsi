@@ -85,7 +85,7 @@ struct vector { // for *v functions
     sz.emplace_back(s);
     data.resize(n + s);
     auto * p = data.data() + n;
-    serial::put(p, t);
+    serial::emit{p}(t);
   }
 };
 
@@ -482,7 +482,7 @@ send(std::span<T> t, const AA &... aa) {
 template<auto & M = FLECSI_MPI_C(MPI_Send), class T, class... AA>
 void
 send(const T & t, const AA &... aa) {
-  send<M>(std::span([&t] {
+  send<M>(std::span([&t]() -> const auto { // evade borrowed_range check
     if constexpr(bit_assignable_v<T>) {
       static_assert(
         bit_copyable_v<T>, "recv would be ambiguous; send with span");
@@ -539,10 +539,46 @@ recv(int src, int tag, MPI_Comm comm) {
               test(FLECSI_MPI_C(MPI_Get_count)(&s, MPI_BYTE, &c));
               std::vector<std::byte> v(c);
               test(FLECSI_MPI_C(MPI_Mrecv)(v.data(), c, MPI_BYTE, &m, &s));
-              return serial::get1<T>(v.data());
+              return serial::read(v)->get<T>();
             }
           }(),
     s};
+}
+
+template<class T>
+void
+bcast(std::span<T> t, int root = 0, MPI_Comm comm = MPI_COMM_WORLD) {
+  test(FLECSI_MPI_C(MPI_Bcast)(t.data(), t.size(), type<T>(), root, comm));
+}
+
+/// Combine a value from every process.
+template<class T>
+T
+all_reduce(const T & t, MPI_Op op, MPI_Comm comm = MPI_COMM_WORLD) {
+  T ret;
+  test(MPI_Allreduce(&t, &ret, 1, type<T>(), op, comm));
+  return ret;
+}
+
+/// Combine values elementwise from every process, in place.
+template<class T>
+void
+all_reduce(std::span<T> s, MPI_Op op, MPI_Comm comm = MPI_COMM_WORLD) {
+  detail::e2big(s.size());
+  test(FLECSI_MPI_C(MPI_Allreduce)(
+    MPI_IN_PLACE, s.data(), s.size(), type<T>(), op, comm));
+}
+
+/// Combine a value from lower ranks.
+/// \param id identity for \a op
+template<class T>
+T
+exscan(const T & t,
+  std::type_identity_t<T> id,
+  MPI_Op op,
+  MPI_Comm comm = MPI_COMM_WORLD) {
+  test(MPI_Exscan(&t, &id, 1, type<T>(), op, comm));
+  return id;
 }
 
 namespace detail {
@@ -644,7 +680,7 @@ one_to_allv(R && r, MPI_Comm comm = MPI_COMM_WORLD) {
       0,
       comm));
 
-    return rank ? serial::get1<return_type>(v.data.data()) : std::move(*mine);
+    return rank ? serial::read(v.data)->get<return_type>() : std::move(*mine);
   }
 } // one_to_allv
 
@@ -859,13 +895,44 @@ all_to_allv(R && r, MPI_Comm comm = MPI_COMM_WORLD) {
     for(int r = 0; r < size; ++r) {
       if(r == rank)
         result.push_back(std::move(*mine));
-      else
-        result.push_back(serial::get1<return_type>(p + recv.off[r]));
+      else {
+        auto q = p + recv.off[r];
+        result.push_back(serial::scan(q).get<return_type>());
+      }
     } // for
   }
 
   return result;
 } // all_to_allv
+
+template<class T>
+std::vector<T> concatv(const std::vector<T> &,
+  std::optional<int> = {},
+  MPI_Comm = MPI_COMM_WORLD);
+
+template<typename T>
+std::vector<T> // empty if not on root
+gatherv(const T & t,
+  std::optional<int> root = {},
+  MPI_Comm comm = MPI_COMM_WORLD) {
+  auto [rank, size] = info(comm);
+  std::vector<T> result;
+  if constexpr(bit_copyable_v<T> && !std::is_same_v<T, bool>) {
+    const auto typ = type<T>();
+    if(!root || rank == root)
+      result.resize(size);
+    test([&](auto... aa) {
+      return root ? MPI_Gather(aa..., *root, comm) : MPI_Allgather(aa..., comm);
+    }(&t, 1, typ, result.data(), 1, typ));
+  }
+  else {
+    const std::vector<std::byte> recv =
+      concatv(serial::put_tuple(t), root, comm);
+    if(!root || rank == root)
+      result = serial::read(recv)->get_vector<T>(size);
+  }
+  return result;
+}
 
 /*!
   All gather communication pattern implemented using MPI_Allgather. This
@@ -885,55 +952,41 @@ all_to_allv(R && r, MPI_Comm comm = MPI_COMM_WORLD) {
 template<typename T>
 std::vector<T>
 all_gatherv(const T & t, MPI_Comm comm = MPI_COMM_WORLD) {
+  return gatherv(t, {}, comm);
+} // all_gatherv
+
+template<class T>
+std::vector<T>
+concatv(const std::vector<T> & v, std::optional<int> root, MPI_Comm comm) {
   auto [rank, size] = info(comm);
   std::vector<T> result;
   if constexpr(bit_copyable_v<T> && !std::is_same_v<T, bool>) {
     const auto typ = type<T>();
-    result.resize(size);
-    test(MPI_Allgather(&t, 1, typ, result.data(), 1, typ, comm));
+    const auto sz = gatherv(static_cast<count_t>(v.size()), root, comm);
+    std::vector<offset_t> off;
+    if(!root || rank == root) {
+      off.resize(size);
+      std::partial_sum(sz.begin(), sz.end() - 1, off.begin() + 1);
+      result.resize(off.back() + sz.back());
+    }
+    test([&](auto... aa) {
+      return root ? FLECSI_MPI_C(MPI_Gatherv)(aa..., *root, comm)
+                  : FLECSI_MPI_C(MPI_Allgatherv)(aa..., comm);
+    }(v.data(), v.size(), typ, result.data(), sz.data(), off.data(), typ));
   }
   else {
-    detail::vector v(size); // just a struct here
-    v.sz.resize(size);
-    v.sz[rank] = serial::size(t);
-
-    test(MPI_Allgather(MPI_IN_PLACE,
-      0,
-      MPI_DATATYPE_NULL,
-      v.sz.data(),
-      1,
-      type<count_t>(),
-      comm));
-
-    v.off.resize(size);
-    v.off[0] = 0;
-    std::partial_sum(v.sz.begin(), v.sz.end() - 1, v.off.begin() + 1);
-
-    v.data.resize(v.off.back() + v.sz.back());
-    {
-      std::byte * p = v.data.data() + v.off[rank];
-      serial::put(p, t);
+    const std::vector<std::byte> recv =
+      concatv(serial::put_tuple(v), root, comm);
+    if(!root || rank == root) {
+      serial::read s(recv);
+      for(int i = 0; i < size; ++i)
+        // Use the (obvious) internal layout:
+        for(decltype(recv)::size_type n = *s; n--;)
+          result.push_back(*s);
     }
-
-    test(FLECSI_MPI_C(MPI_Allgatherv)(MPI_IN_PLACE,
-      0,
-      MPI_DATATYPE_NULL,
-      v.data.data(),
-      v.sz.data(),
-      v.off.data(),
-      MPI_BYTE,
-      comm));
-
-    result.reserve(size);
-
-    auto p = std::as_const(v).data.data();
-    for(int r = 0; r < size; ++r) {
-      result.push_back(serial::get<T>(p));
-    } // for
   }
-
   return result;
-} // all_gatherv
+}
 
 /// \}
 } // namespace mpi

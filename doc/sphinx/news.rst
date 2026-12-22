@@ -52,6 +52,13 @@ Deprecated
 
 * Utilities
 
+  * Serialization
+
+    * ``put`` and ``buffer`` |mdash| use ``emit`` and ``write``
+    * ``get``, ``get1``, ``get_tuple``, ``get_vector``, and ``cast`` |mdash| use ``scan`` and ``read``
+    * ``traits::put`` and ``traits::get`` interfaces |mdash| define new overloads
+    * ``convert`` |mdash| use ``traits``
+
   * ``util::iota_view`` |mdash| use ``std::ranges::iota_view``
 
 New features
@@ -101,6 +108,13 @@ New features
   * ``executor_base::kokkos`` returns the Kokkos execution space object used for launching kernels.
 
 * Utilities
+
+  * ``util::mpi::exscan`` performs an exclusive scan by value.
+  * Serialization
+
+    * ``emit`` and ``scan`` handle serialization for several objects.
+    * ``write`` and ``read`` manage serialization for a range of bytes.
+    * ``traits::put`` and ``traits::get`` can accept ``emit`` and ``scan`` respectively.
 
   * ``util::stride_view`` emulates the C++23 feature.
   * ``util::iota_view`` is a **deprecated** approximation of ``std::ranges::iota_view``, provided for compatibility.

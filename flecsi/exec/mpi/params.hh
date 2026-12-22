@@ -20,11 +20,8 @@ struct task_prolog : local::prolog<task_prolog<Proc>, Proc> {
     const auto bcast = [&](auto root) {
       // This "ghost copy" is implemented only for the host:
       const auto host_storage = f.as<T, (root ? ro : wo)>();
-      util::mpi::test(MPI_Bcast(const_cast<T *>(host_storage.data()),
-        host_storage.size(),
-        flecsi::util::mpi::type<T>(),
-        0,
-        MPI_COMM_WORLD));
+      util::mpi::bcast(
+        std::span(const_cast<T *>(host_storage.data()), host_storage.size()));
     };
 
     if(flecsi::run::context::instance().process())

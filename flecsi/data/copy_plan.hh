@@ -116,7 +116,7 @@ struct buffers_base {
       template<class T>
       T get() {
         ++i;
-        return util::serial::get<T>(p);
+        return util::serial::scan(p).get<T>();
       }
       convert operator()() {
         return {this};
@@ -134,11 +134,11 @@ struct buffers_base {
       }
       template<class T>
       [[nodiscard]] bool operator()(const T & t) { // false if full
-        std::size_t o = p - b->data.data();
-        util::serial::put(o, t);
-        const bool ret = o <= size;
+        const bool ret = static_cast<std::size_t>(p - b->data.data()) +
+                           util::serial::size(t) <=
+                         size;
         if(ret) {
-          util::serial::put(p, t);
+          util::serial::emit{p}(t);
           ++b->len;
         }
         return ret;

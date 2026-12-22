@@ -86,70 +86,32 @@ state::flush() {
 
 void
 state::send_to_one(bool last, MPI_Comm c) {
-  using util::mpi::test;
-
   std::unique_lock lk(packets_mutex_);
 
   if(source_process_ != 0 && processes_ > 1) {
-    std::vector<int> offsets(process_ ? 0 : processes_);
-    std::vector<std::byte> data, buffer;
-
-    if(process_ != 0 && active_process())
-      data = util::serial::put_tuple(packets_);
-
-    int bytes = data.size();
+    decltype(packets_) send;
+    std::vector<decltype(packets_)> recv;
+    if(process_)
+      send = std::move(packets_);
 
     if(source_process_ == all_processes) {
-      std::vector<int> sizes = offsets;
-      test(MPI_Gather(&bytes, 1, MPI_INT, sizes.data(), 1, MPI_INT, 0, c));
-
-      if(process_ == 0) {
-        int sum{0};
-        for(Color p = 0; p < processes_; ++p) {
-          offsets[p] = sum;
-          sum += sizes[p];
-        } // for
-
-        buffer.resize(sum);
-      } // if
-
-      test(MPI_Gatherv(data.data(),
-        bytes,
-        MPI_BYTE,
-        buffer.data(),
-        sizes.data(),
-        offsets.data(),
-        MPI_BYTE,
-        0,
-        c));
+      recv = util::mpi::gatherv(send, 0, c);
     }
     else {
       if(process_ == 0) {
-        util::mpi::recv(bytes, source_process_, 0, c);
-        buffer.resize(bytes);
-        util::mpi::recv(std::span(buffer), source_process_, 0, c);
+        util::mpi::recv(recv.emplace_back(), source_process_, 0, c);
       }
       else if(process_ == source_process_) {
-        util::mpi::send(bytes, 0, 0, c);
-        util::mpi::send(std::span(data), 0, 0, c);
+        util::mpi::send(send, 0, 0, c);
       }
     }
 
     if(process_ == 0) {
-      for(Color p = 1; p < processes_; ++p) {
-
-        if(source_process_ == all_processes || p == source_process_) {
-          auto remote_packets =
-            util::serial::get1<decltype(packets_)>(buffer.data() + offsets[p]);
-
-          packets_.insert(packets_.end(),
-            std::move_iterator(remote_packets.begin()),
-            std::move_iterator(remote_packets.end()));
-        } // if
+      for(auto & remote_packets : recv) {
+        packets_.insert(packets_.end(),
+          std::move_iterator(remote_packets.begin()),
+          std::move_iterator(remote_packets.end()));
       } // for
-    }
-    else {
-      packets_.clear();
     }
   }
 

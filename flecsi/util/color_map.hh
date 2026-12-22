@@ -129,12 +129,11 @@ private:
 template<>
 struct serial::traits<offsets> {
   using type = offsets;
-  template<class P>
-  static void put(P & p, const type & o) {
-    serial::put(p, o.ends());
+  static void put(auto w, const type & o) {
+    w(o.ends());
   }
-  static type get(const std::byte *& p) {
-    return serial::get<type::storage>(p);
+  static type get(scan s) {
+    return s.get<type::storage>();
   }
 };
 
