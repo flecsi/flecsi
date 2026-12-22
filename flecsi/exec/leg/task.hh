@@ -150,11 +150,8 @@ task_wrapper(const Legion::Task * task,
 
   const auto call = [&](auto & p) {
     auto && ours = [&p]() -> decltype(auto) {
-      if constexpr(L::matched)
-        if constexpr(L::mapped)
-          return (p.params); // avoid double-moves
-        else
-          return std::move(p.params);
+      if constexpr(L::matched && !L::mapped)
+        return std::move(p.params);
       else
         return bind_tuple(p.params);
     }();
