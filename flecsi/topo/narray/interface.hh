@@ -96,6 +96,13 @@ struct topology<Policy, narray_base>
       return &plan_.template get<Space>();
   }
 
+  template<bool W>
+  auto checkpoint(const io::cursor<W> & cur) {
+    cur.checkpoint_field(this->meta, "policy_meta", meta_field);
+    if constexpr(W)
+      return checkpoint_impl(cur.get_scheduler(), index_spaces());
+  }
+
 private:
   using coord = std::array<util::id, dimension>;
   using hypercube = std::pair<coord, coord>;
@@ -326,6 +333,21 @@ private:
       a[i++] = data::intervals::make({it.first, it.second}, c);
   }
 
+  template<auto... Value, std::size_t... Index>
+  narray_base::coloring checkpoint_impl(scheduler & s,
+    util::constants<Value...>) {
+    auto lm = data::launch::make(s, this->meta);
+    narray_base::coloring c;
+    if(colors())
+      s.execute<checkpoint_meta<Value...>>(
+         meta_field(lm), &c, exec::group::world())
+        .wait();
+    else
+      c.idx_colorings.resize(
+        sizeof...(Value), {std::vector<axis_definition>(dimension)});
+    return c;
+  }
+
   template<index_space S>
   static void set_ptrs(exec::cpu s,
     field<data::copy_engine::Point>::accessor1<
@@ -334,7 +356,7 @@ private:
     for(const auto & [own, gg] :
       meta_data::ghosts(*idef, s.launch().index).first)
       for(const auto & [l, r] : gg)
-        a[l] = data::copy_engine::point(own, r);
+        a[l] = data::copy_engine::point({own, r});
   }
 
   template<index_space S>
@@ -369,6 +391,57 @@ private:
           meta_data::make(idef, idef.color_indices(s.launch().index));
       }(),
       ...);
+  }
+
+  template<auto... Value> // index_spaces
+  static void checkpoint_meta(
+    data::multi<typename policy_meta::Field::template accessor<ro>> mm,
+    coloring * c,
+    exec::group::concurrent) noexcept {
+    (
+      [&] {
+        const auto ma = mm.accessors();
+        index_definition * idef = nullptr;
+        const meta_data * md = nullptr;
+
+        if(!util::mpi::rank()) {
+          // Process 0 always has at least one color if any does:
+          md = &ma[0]->index.template get<Value>();
+          idef = &c->idx_colorings.emplace_back();
+          idef->full_ghosts = false;
+          idef->diagonals = md->diagonals;
+        }
+
+        for(Dimension d = 0; d < dimension; ++d) {
+          util::offsets::storage off;
+          for(auto & a : ma) {
+            auto & ax = a->index.template get<Value>();
+            bool good = true;
+            for(Dimension d2 = 0; good && d2 < dimension; ++d2)
+              good = d2 == d || !ax.axcol[d2].color;
+            if(good)
+              if(const auto val = ax.axcol[d].offset)
+                off.push_back(val);
+          }
+
+          off = util::mpi::concatv(off, 0);
+
+          if(idef) {
+            auto & ax = md->axcol[d];
+            idef->full_ghosts |= ax.axis.full_ghosts;
+
+            auto & adef = idef->axes.emplace_back();
+            adef.hdepth = ax.axis.hdepth;
+            adef.bdepth = ax.axis.bdepth;
+            adef.periodic = ax.axis.periodic;
+            adef.auxiliary = ax.axis.auxiliary;
+            off.push_back(ax.axis.extent - adef.extra());
+            adef.colormap = {std::move(off)};
+          }
+        }
+      }(),
+      ...);
+    util::mpi::bcastv(*c);
   }
 
   auto & get_sizes(IndexSpace i) {

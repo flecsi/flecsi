@@ -37,9 +37,10 @@ find_dependency(Boost COMPONENTS @BOOST_COMPONENTS@ CONFIG)
 find_dependency(Threads)
 find_dependency(MPI COMPONENTS C CXX)
 
-if(@ENABLE_HDF5@)
-  find_dependency(HDF5)
-endif()
+include(FleCSI/hdf5)
+set(HDF5_PREFER_PARALLEL TRUE)
+find_dependency(HDF5 COMPONENTS C)
+_flecsi_check_hdf5_parallel()
 
 if(FleCSI_BACKEND STREQUAL "legion")
   find_dependency(Legion)

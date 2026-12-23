@@ -14,9 +14,12 @@ namespace local {
 struct copy_base {
   using index_type = util::id;
 
-  using Point = std::pair<Color, index_type>;
-  static Point point(Color r, index_type i) {
-    return {r, i};
+  using Point = data::point;
+  static Point point(Point p) {
+    return p;
+  }
+  static Point unmake(const Point & p) {
+    return p;
   }
 };
 

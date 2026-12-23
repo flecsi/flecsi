@@ -8,7 +8,6 @@
 #include "flecsi/data/field_info.hh"
 #include "flecsi/data/tags.hh"
 #include "flecsi/flog.hh"
-#include "flecsi/util/constant.hh"
 #include "flecsi/util/demangle.hh"
 #include "flecsi/util/mpi.hh"
 
@@ -30,19 +29,6 @@
 #include <vector>
 
 namespace flecsi {
-
-// forward declarations
-namespace data {
-struct region;
-struct partition;
-} // namespace data
-
-namespace topo {
-struct global_base;
-template<class Topo>
-struct ragged;
-struct with_ragged_base;
-} // namespace topo
 
 namespace run {
 /// \addtogroup runtime
@@ -124,13 +110,6 @@ struct dependencies_guard {
 #endif
 
 /// \cond core
-
-struct index_space_info_t {
-  const data::region * region;
-  const data::partition * partition;
-  data::fields fields;
-  std::string index_type;
-};
 
 /*!
   The context type provides a high-level execution context interface that
@@ -342,19 +321,6 @@ public:
   } // field_info_store
 
   /*--------------------------------------------------------------------------*
-    Index space interface.
-   *--------------------------------------------------------------------------*/
-
-  template<class P>
-  void add_topology(topology<P> & topo) {
-    add_index_spaces(topo, typename P::index_spaces());
-  }
-
-  const std::vector<index_space_info_t> & get_index_space_info() const {
-    return index_space_info_vector_;
-  }
-
-  /*--------------------------------------------------------------------------*
     Task Launch interface.
    *--------------------------------------------------------------------------*/
 
@@ -368,51 +334,10 @@ protected:
       ro();
   }
 
-private:
-  template<class Topo, typename Topo::index_space Index, typename Instance>
-  void add_fields(Instance & topo) {
-    index_space_info_vector_.push_back({&topo.template get_region<Index>(),
-      &topo.template get_partition<Index>(),
-      field_info_store<Topo, Index>(),
-      util::type<Topo>() + '[' + std::to_string(Index) + ']'});
-  } // add_fields
-
-  template<class Topo, typename Topo::index_space... Index>
-  void add_index_spaces(topology<Topo> & topo,
-    util::constants<Index...> /* to deduce pack */) {
-    // global topology doesn't define get_partition, so skip it for now
-    if constexpr(!std::is_same_v<topo::global_base, typename Topo::base>) {
-      // register ordinary fields
-      (add_fields<Topo, Index>(topo), ...);
-      // if present, register ragged fields
-      if constexpr(std::is_base_of_v<topo::with_ragged_base,
-                     typename Topo::topology>) {
-        (
-          [&] {
-            for(const auto & fip :
-              field_info_store<topo::ragged<Topo>, Index>()) {
-              auto & t = topo.ragged.template get<Index>()[fip->fid];
-              // Clang doesn't like "t.space" as a constant expression:
-              constexpr auto space =
-                std::remove_reference_t<decltype(t)>::space;
-              index_space_info_vector_.push_back(
-                {&t.template get_region<space>(),
-                  &t.template get_partition<space>(),
-                  {fip},
-                  util::type<Topo>() + "::ragged[" + std::to_string(Index) +
-                    ']'});
-            }
-          }(),
-          ...);
-      }
-    }
-  }
-
   /*--------------------------------------------------------------------------*
     Program options data members.
    *--------------------------------------------------------------------------*/
 
-protected:
   // Option Descriptions
   static inline std::map<std::string,
     boost::program_options::options_description>
@@ -439,11 +364,6 @@ private:
   Color process_, processes_;
   std::map<std::string, std::string> task_names_;
 
-  /*--------------------------------------------------------------------------*
-    Index space data members.
-   *--------------------------------------------------------------------------*/
-
-  std::vector<index_space_info_t> index_space_info_vector_;
 }; // struct context
 
 struct task_local_base {

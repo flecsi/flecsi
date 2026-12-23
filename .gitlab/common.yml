@@ -5,6 +5,13 @@ default:
    - unset CI_MERGE_REQUEST_TITLE
    - source .gitlab/kessel.sh
 
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)reconcretize(,|$)/'
+      variables:
+        EXTRA_RUN_ARGS: "-f"
+    - when: always
+
 .ascgit_job:
   id_tokens:
     SITE_ID_TOKEN:
@@ -45,7 +52,7 @@ default:
 .build_and_test:
   needs: []
   script:
-    - kessel run --env "${SPACK_ENV_NAME}"
+    - kessel run ${EXTRA_RUN_ARGS} --env "${SPACK_ENV_NAME}"
     - |
       if [ -n "$ARCHIVE_SPACK_ENV" ]; then
         echo "Creating snapshot of current deployment..."
@@ -88,7 +95,7 @@ default:
   extends: [.check]
   script:
     - kessel activate docs
-    - kessel run
+    - kessel run ${EXTRA_RUN_ARGS}
   artifacts:
     expire_in: 2 weeks
     paths:
@@ -98,4 +105,4 @@ default:
   extends: [.check]
   script:
     - kessel activate format
-    - kessel run
+    - kessel run ${EXTRA_RUN_ARGS}

@@ -93,6 +93,31 @@ private:
   std::unique_ptr<any_base> p;
 };
 
+// Schedules objects to be destroyed by a callback.
+struct finalizer {
+  static finalizer & make(auto && f) {
+    const auto ret = new finalizer;
+    std::forward<decltype(f)>(f)(static_cast<void *>(ret));
+    return *ret;
+  }
+  static void destroy(void * p) {
+    delete static_cast<finalizer *>(p);
+  }
+
+  template<class T>
+  auto & push(T && t) {
+    return v.emplace_back().emplace(std::forward<T>(t));
+  }
+
+private:
+  finalizer() = default;
+  finalizer(finalizer &&) = delete; // the callback knows our address
+  ~finalizer() = default;
+
+private:
+  std::vector<any> v;
+};
+
 template<bool Const, class T>
 using maybe_const = std::conditional_t<Const, const T, T>;
 

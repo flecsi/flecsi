@@ -10,6 +10,7 @@ flecsi_headers(
   data.hh
   execution.hh
   flog.hh
+  io.hh
   runtime.hh
   topology.hh
   utilities.hh
@@ -21,8 +22,4 @@ add_subdirectory(exec)
 add_subdirectory(run)
 add_subdirectory(topo)
 add_subdirectory(util)
-
-if(ENABLE_HDF5)
-  flecsi_headers(io.hh)
-  add_subdirectory(io)
-endif()
+add_subdirectory(io)

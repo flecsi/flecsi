@@ -51,6 +51,11 @@ struct fixed_mesh
     std::vector<flecsi::util::crs> c2v_connectivity;
   };
 
+  static void checkpoint(auto && f) {
+    f("cid", cid);
+    f("vid", vid);
+  }
+
   /*--------------------------------------------------------------------------*
     Interface
    *--------------------------------------------------------------------------*/
@@ -104,33 +109,48 @@ struct fixed_mesh
     init & fields) {
     using namespace flecsi;
     using namespace flecsi::topo::unstructured_impl;
-    flog_assert(r.processes() == ncolors, "color to process mismatch");
 
-    simple_definition sd(filename + "." + std::to_string(r.process()));
-    fields.cid.push_back(std::move(sd.l2g_cells));
-    fields.vid.push_back(std::move(sd.l2g_vertices));
-    fields.vertex_coords.push_back(std::move(sd.vertex_coords));
-    fields.c2v_connectivity.push_back(std::move(sd.c2v));
-    return {// number of global colors
-      ncolors,
-      {// over index spaces
-        {std::move(sd.cell_peers),
-          std::move(sd.cell_partitions),
-          {// over process colors
-            {static_cast<util::id>(fields.cid[0].size()),
-              std::move(sd.peer_cells),
-              // cnx_allocs
-              {0, fields.c2v_connectivity[0].values.size()}}},
-          std::move(sd.cell_num_intervals)},
-        {std::move(sd.vertex_peers),
-          std::move(sd.vertex_partitions),
-          {// over process colors
-            {static_cast<util::id>(fields.vid[0].size()),
-              std::move(sd.peer_vertices),
-              // cnx_allocs
-              {fields.c2v_connectivity[0].values.size(), 0}}},
-          std::move(sd.vertex_num_intervals)}},
-      sd.color_peers};
+    coloring c;
+    c.colors = ncolors;
+    c.idx_spaces.resize(2);
+
+    std::vector<index_space> idx_spaces;
+    auto nranks = r.processes();
+    auto rank = r.process();
+    auto colors_per_rank = ncolors / nranks;
+    auto first_color = colors_per_rank * rank;
+    auto last_color = colors_per_rank * (rank + 1);
+
+    for(Color clr = first_color; clr < last_color; ++clr) {
+      simple_definition sd(std::format("{}.{}", filename, clr));
+      fields.cid.push_back(std::move(sd.l2g_cells));
+      fields.vid.push_back(std::move(sd.l2g_vertices));
+      fields.vertex_coords.push_back(std::move(sd.vertex_coords));
+      fields.c2v_connectivity.push_back(std::move(sd.c2v));
+
+      c.idx_spaces[0].colors.push_back(
+        {static_cast<util::id>(fields.cid.back().size()),
+          std::move(sd.peer_cells),
+          // cnx_allocs
+          {0, fields.c2v_connectivity.back().values.size()}});
+
+      c.idx_spaces[1].colors.push_back(
+        {static_cast<util::id>(fields.vid.back().size()),
+          std::move(sd.peer_vertices),
+          // cnx_allocs
+          {fields.c2v_connectivity.back().values.size(), 0}});
+
+      if(clr == first_color) {
+        c.idx_spaces[0].peers = std::move(sd.cell_peers);
+        c.idx_spaces[0].partitions = std::move(sd.cell_partitions);
+        c.idx_spaces[0].num_intervals = std::move(sd.cell_num_intervals);
+        c.idx_spaces[1].peers = std::move(sd.vertex_peers);
+        c.idx_spaces[1].partitions = std::move(sd.vertex_partitions);
+        c.idx_spaces[1].num_intervals = std::move(sd.vertex_num_intervals);
+        c.color_peers = sd.color_peers;
+      }
+    }
+    return c;
   } // color
 
   /*--------------------------------------------------------------------------*

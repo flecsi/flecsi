@@ -198,7 +198,6 @@ if(ENABLE_LIBRARY)
     PROPERTY STRINGS legion mpi hpx)
   set(FleCSI_BACKEND "${FLECSI_BACKEND}")
 
-  option(ENABLE_HDF5 "Enable HDF5" OFF)
   option(ENABLE_GRAPHVIZ "Enable Graphviz" OFF)
 
   #----------------------------------------------------------------------------#
@@ -230,9 +229,7 @@ if(ENABLE_LIBRARY)
     flecsi_enable_hpx(FleCSI)
   endif()
 
-  if(ENABLE_HDF5)
-    flecsi_enable_hdf5(FleCSI)
-  endif()
+  flecsi_enable_hdf5(FleCSI)
 
   if(ENABLE_GRAPHVIZ)
     flecsi_enable_graphviz(FleCSI)
@@ -471,7 +468,6 @@ if(ENABLE_LIBRARY)
   flecsi_summary_option("ENABLE_UNIT_TESTS" ${ENABLE_UNIT_TESTS} "")
   string(APPEND _summary "\n")
   flecsi_summary_option("ENABLE_GRAPHVIZ" ${ENABLE_GRAPHVIZ} "")
-  flecsi_summary_option("ENABLE_HDF5" ${ENABLE_HDF5} "")
   flecsi_summary_info("CALIPER_DETAIL" "${CALIPER_DETAIL}" TRUE)
   string(APPEND _summary "\n")
   flecsi_summary_info("Kokkos_DEVICES" "${Kokkos_DEVICES}" FALSE)

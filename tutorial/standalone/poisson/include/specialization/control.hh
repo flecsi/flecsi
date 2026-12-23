@@ -35,6 +35,7 @@ struct control_policy : flecsi::run::control_base {
     point<cp::finalize>>;
 
   mesh m;
+  std::size_t iterations = 0; // completed solver iterations
 }; // struct control_policy
 
 using control = flecsi::run::control<control_policy>;

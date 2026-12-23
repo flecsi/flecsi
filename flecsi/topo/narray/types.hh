@@ -605,6 +605,45 @@ struct narray_base : base {
 /// \}
 } // namespace topo
 
+template<>
+struct util::serial::traits<topo::narray_base::axis_definition> {
+  using type = topo::narray_base::axis_definition;
+  static void put(auto w, const type & c) {
+    w(c.colormap);
+    w(c.hdepth);
+    w(c.bdepth);
+    w(c.periodic);
+    w(c.auxiliary);
+  }
+  static type get(scan s) {
+    return type{s, s, s, s, s};
+  }
+};
+
+template<>
+struct util::serial::traits<topo::narray_base::index_definition> {
+  using type = topo::narray_base::index_definition;
+  static void put(auto w, const type & c) {
+    w(c.axes);
+    w(c.diagonals);
+    w(c.full_ghosts);
+  }
+  static type get(scan s) {
+    return type{s, s, s};
+  }
+};
+
+template<>
+struct util::serial::traits<topo::narray_base::coloring> {
+  using type = topo::narray_base::coloring;
+  static void put(auto w, const type & c) {
+    w(c.idx_colorings);
+  }
+  static type get(scan s) {
+    return type{s};
+  }
+};
+
 } // namespace flecsi
 
 #endif

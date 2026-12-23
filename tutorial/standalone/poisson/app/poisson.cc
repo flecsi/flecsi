@@ -12,11 +12,15 @@
 #include <flecsi/execution.hh>
 #include <flecsi/flog.hh>
 
+#include <iostream>
+#include <stdexcept>
+
 int
 main(int argc, char ** argv) {
   flecsi::getopt g;
   try {
     g(argc, argv);
+    poisson::check_options();
   }
   catch(std::logic_error const & e) {
     std::cerr << e.what() << '\n' << g.usage(argc ? argv[0] : "");

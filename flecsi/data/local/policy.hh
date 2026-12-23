@@ -232,6 +232,9 @@ struct intervals {
   static Value make(subrow r, Color = 0) {
     return r;
   }
+  static subrow unmake(const Value & v) {
+    return v;
+  }
 
   intervals(region_base & r,
     const partition & p,

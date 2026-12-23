@@ -52,10 +52,6 @@ For backend-developer convenience, the set of entry points is aggregated below, 
 
   * ``flecsi::task_local`` (exposed to applications)
 
-* ``io.hh``
-
-  * ``flecsi::io::io_interface``
-
 * ``run/context.hh``
 
   * ``flecsi::run::config`` (exposed to applications)

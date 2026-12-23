@@ -116,8 +116,8 @@ protected:
     const auto & c = run::context::instance();
     const auto i = c.color(), n = c.colors();
     assert(a.span().size() == 3);
-    a[1] = data::copy_engine::point(i == 0 ? i : i - 1, 0);
-    a[2] = data::copy_engine::point(i == n - 1 ? i : i + 1, 0);
+    a[1] = data::copy_engine::point({i == 0 ? i : i - 1, 0});
+    a[2] = data::copy_engine::point({i == n - 1 ? i : i + 1, 0});
   }
 
   static void set_dests_share_ghosts_comms(
@@ -131,7 +131,7 @@ protected:
     assert(a.span().size() == 2 * c.colors() - 1);
     for(Color i = 0; i < c.colors() - 1; ++i)
       a[c.colors() + i] =
-        data::copy_engine::point(i + (i >= c.color()), c.color());
+        data::copy_engine::point({i + (i >= c.color()), c.color()});
   }
 
   template<auto * F> // work around Clang 10.0.1 bug with auto&

@@ -65,14 +65,22 @@ struct intervals : leg::partition {
     return {{r, ln}, {r, leg::upper(n.second)}};
   }
 
+  static subrow unmake(const Value & v) {
+    return {v.lo[1], v.hi[1] + 1};
+  }
+
   using partition::partition;
 };
 
 struct copy_engine {
   using Point = Legion::Point<2>;
 
-  static auto point(Color r, util::id i) {
+  static auto point(data::point p) {
+    const auto [r, i] = p;
     return Point(r, i);
+  }
+  static data::point unmake(const Point & p) {
+    return {p[0], p[1]};
   }
 
   // NB: Legion assumes that the indirection field never refers into dest.

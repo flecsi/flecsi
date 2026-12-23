@@ -6,15 +6,19 @@
 #ifndef FLECSI_IO_HDF5_HH
 #define FLECSI_IO_HDF5_HH
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <hdf5.h>
-#include <stdexcept>
-#include <string>
-#ifdef H5_HAVE_PARALLEL
 #include <mpi.h>
-#endif
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
 #include "flecsi/flog.hh"
 #include "flecsi/util/demangle.hh"
+#include "flecsi/util/mpi.hh"
+#include "flecsi/util/serialize.hh"
 
 /// \cond core
 namespace flecsi {
@@ -33,6 +37,16 @@ test(TT &&... tt) {
     throw exception(util::symbol<F>());
   return ret;
 }
+
+struct init {
+  init() {
+    test<H5open>();
+  }
+  init(init &&) = delete;
+  ~init() {
+    test<H5close>();
+  }
+};
 
 namespace detail {
 struct id {
@@ -90,39 +104,38 @@ struct plist : detail::unique<H5Pclose> {
   explicit plist(hid_t cls) : unique(test<H5Pcreate>(cls)) {}
 };
 
-namespace detail {
-// An RAII HDF5 file handle.
-struct file : unique<H5Fclose> {
+struct file : detail::unique<H5Fclose> {
   file() = default;
   file(const char * f, bool create) : file(f, create, H5P_DEFAULT) {}
-#ifdef H5_HAVE_PARALLEL
   file(const char * f, MPI_Comm comm, bool create)
     : file(f, create, [&] {
         plist ret(H5P_FILE_ACCESS);
-        H5Pset_fapl_mpio(ret, comm, MPI_INFO_NULL);
+        test<H5Pset_fapl_mpio>(ret, comm, MPI_INFO_NULL);
         return ret;
       }()) {}
-#endif
 
 private:
   file(const char * f, bool create, hid_t pl)
     : unique(create ? test<H5Fcreate>(f, H5F_ACC_TRUNC, H5P_DEFAULT, pl)
                     : test<H5Fopen>(f, H5F_ACC_RDWR, pl)) {}
 };
-} // namespace detail
 
 struct group : detail::unique<H5Gclose> {
   group(hid_t f, const char * n, bool create)
-    : unique(create
-               ? test<H5Gcreate2>(f, n, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)
-               : test<H5Gopen2>(f, n, H5P_DEFAULT)) {}
+    : unique(create ? [&] {
+        if(H5Lexists(f, n, H5P_DEFAULT)) {
+          return test<H5Gopen2>(f, n, H5P_DEFAULT);
+        }
+        return test<H5Gcreate2>(f, n, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+      }()
+                    : test<H5Gopen2>(f, n, H5P_DEFAULT)) {}
 };
 
 struct dataset : detail::unique<H5Dclose> {
-  dataset(hid_t l, const char * n, hid_t file, hid_t space)
+  dataset(hid_t l, const char * n, hid_t type, hid_t space)
     : unique(test<H5Dcreate2>(l,
         n,
-        file,
+        type,
         space,
         H5P_DEFAULT,
         H5P_DEFAULT,
@@ -148,101 +161,145 @@ struct datatype : detail::unique<H5Tclose> {
   static datatype copy(hid_t t) {
     return datatype(test<H5Tcopy>(t));
   }
-  static datatype string() {
-    auto ret = copy(H5T_C_S1);
-    H5Tset_size(ret, H5T_VARIABLE);
-    return ret;
+};
+
+template<typename T>
+struct type_traits;
+
+template<>
+struct type_traits<bool> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_HBOOL;
   }
 };
 
-struct string {
-  explicit string(const dataset & d) : dset(d) { // lifetime-bound
-    test<H5Dread>(d, str, H5S_ALL, H5S_ALL, H5P_DEFAULT, &data);
+template<>
+struct type_traits<double> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_DOUBLE;
   }
-  ~string() {
-    test<H5Dvlen_reclaim>(str, dataspace(dset), H5P_DEFAULT, &data);
-  }
-
-  operator char *() const {
-    return data;
-  }
-
-private:
-  datatype str = datatype::string();
-  const dataset & dset;
-  char * data;
 };
 
-// Higher-level interface with group support.
-struct file {
-  static file create(const std::string & file_name) {
-    return {{file_name.c_str(), true}};
+template<>
+struct type_traits<int8_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT8;
   }
-  static file open(const std::string & file_name) {
-    return {{file_name.c_str(), false}};
-  }
-
-#ifdef H5_HAVE_PARALLEL
-  static file pcreate(const std::string & file_name, MPI_Comm comm) {
-    return {{file_name.c_str(), comm, true}};
-  }
-  static file popen(const std::string & file_name, MPI_Comm comm) {
-    return {{file_name.c_str(), comm, false}};
-  }
-#endif
-
-  /// Must not be called repeatedly.
-  void close() {
-    assert(hdf5_file_id);
-    hdf5_file_id.close();
-  }
-
-  void write_string(const std::string & group_name,
-    const std::string & dataset_name,
-    const std::string & str) {
-    const auto filetype = datatype::string();
-    const auto data = str.c_str();
-    test<H5Dwrite>(dataset(group(hdf5_file_id,
-                             group_name.c_str(),
-                             hdf5_groups.insert(group_name).second),
-                     dataset_name.c_str(),
-                     filetype,
-                     dataspace({1})),
-      filetype,
-      H5S_ALL,
-      H5S_ALL,
-      H5P_DEFAULT,
-      &data);
-    test<H5Fflush>(hdf5_file_id, H5F_SCOPE_LOCAL);
-  }
-
-  void read_string(const std::string & group_name,
-    const std::string & dataset_name,
-    std::string & str) {
-    str += string(dataset(
-      group(hdf5_file_id, group_name.c_str(), false), dataset_name.c_str()));
-    test<H5Fflush>(hdf5_file_id, H5F_SCOPE_LOCAL);
-  }
-
-  void create_dataset(const std::string & field_name,
-    hsize_t nitems,
-    hsize_t item_size) {
-#if 0
-    const group group_id(file_id, (*lr_it).logical_region_name.c_str(), true);
-#endif
-    dataset(hdf5_file_id,
-      field_name.c_str(),
-      datatype::bytes(item_size),
-      dataspace({nitems, 1}));
-
-    test<H5Fflush>(hdf5_file_id, H5F_SCOPE_LOCAL);
-  }
-
-  file(detail::file f) : hdf5_file_id(std::move(f)) {}
-
-  detail::file hdf5_file_id;
-  std::set<std::string> hdf5_groups;
 };
+
+template<>
+struct type_traits<uint8_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT8;
+  }
+};
+
+template<>
+struct type_traits<int16_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT16;
+  }
+};
+
+template<>
+struct type_traits<uint16_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT16;
+  }
+};
+
+template<>
+struct type_traits<int32_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT32;
+  }
+};
+
+template<>
+struct type_traits<uint32_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT32;
+  }
+};
+
+template<>
+struct type_traits<int64_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_INT64;
+  }
+};
+
+template<>
+struct type_traits<uint64_t> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_UINT64;
+  }
+};
+
+template<>
+struct type_traits<float> {
+  static hid_t h5_type() {
+    return H5T_NATIVE_FLOAT;
+  }
+};
+
+namespace detail {
+template<typename T>
+concept has_h5_type = requires { type_traits<T>::h5_type(); };
+
+inline auto &
+registry() {
+  // We do not attempt to support multiple H5close calls.
+  static auto & fin = util::finalizer::make(
+    [](void * p) { test<H5atclose>(util::finalizer::destroy, p); });
+  return fin;
+}
+} // namespace detail
+
+template<typename T>
+datatype
+get_datatype() {
+  static_assert(util::bit_copyable_v<T>);
+  if constexpr(detail::has_h5_type<T>) {
+    return datatype::copy(type_traits<T>::h5_type());
+  }
+  else {
+    return datatype::bytes(sizeof(T));
+  }
+}
+
+template<typename T, typename U>
+  requires(detail::has_h5_type<T> && detail::has_h5_type<U>)
+struct type_traits<std::pair<T, U>> {
+  using pair_type = std::pair<T, U>;
+
+  static hid_t h5_type() {
+    static const hid_t type = []() {
+      datatype & id = detail::registry().push(
+        datatype(test<H5Tcreate>(H5T_COMPOUND, sizeof(pair_type))));
+      test<H5Tinsert>(
+        id, "first", offsetof(pair_type, first), type_traits<T>::h5_type());
+      test<H5Tinsert>(
+        id, "second", offsetof(pair_type, second), type_traits<U>::h5_type());
+      return hid_t(id);
+    }();
+    return type;
+  }
+};
+
+template<typename T, std::size_t N>
+  requires(detail::has_h5_type<T>)
+struct type_traits<std::array<T, N>> {
+  static hid_t h5_type() {
+    static const hid_t type = []() {
+      hsize_t dim = N;
+      return hid_t(detail::registry().push(
+        datatype(test<H5Tarray_create2>(type_traits<T>::h5_type(), 1, &dim))));
+    }();
+    return type;
+  }
+};
+
 /// \}
 } // namespace io::hdf5
 } // namespace flecsi

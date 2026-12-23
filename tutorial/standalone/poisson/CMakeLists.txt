@@ -37,15 +37,19 @@ endif()
 
 function(add_unit name)
   set(options)
-  set(one_value_args)
+  set(one_value_args TARGET)
   set(multi_value_args ARGUMENTS)
 
   cmake_parse_arguments(unit "${options}" "${one_value_args}"
     "${multi_value_args}" ${ARGN})
 
+  if(NOT unit_TARGET)
+    set(unit_TARGET ${name})
+  endif()
+
   add_test(NAME ${name}
   COMMAND
-     ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 1 $<TARGET_FILE:${name}> ${unit_ARGUMENTS}
+     ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 1 $<TARGET_FILE:${unit_TARGET}> ${unit_ARGUMENTS}
      WORKING_DIRECTORY
       ${CMAKE_BINARY_DIR}
   )

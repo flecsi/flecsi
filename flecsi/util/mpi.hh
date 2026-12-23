@@ -186,31 +186,6 @@ struct init {
   static inline bool finalize = true; // for GASNet compatibility
 };
 
-// Schedules objects to be destroyed upon the call to MPI_Finalize.
-struct finalizer {
-  static finalizer & make() {
-    return *new finalizer;
-  }
-
-  template<class T>
-  auto & push(T && t) {
-    return v.emplace_back().emplace(std::forward<T>(t));
-  }
-
-private:
-  finalizer() {
-    const keyval k(MPI_COMM_NULL_COPY_FN, [](MPI_Comm, int, void * a, void *) {
-      delete static_cast<finalizer *>(a);
-      return MPI_SUCCESS;
-    });
-    test(MPI_Comm_set_attr(MPI_COMM_SELF, k, this));
-  }
-  finalizer(finalizer &&) = delete; // MPI knows our address
-
-private:
-  std::vector<any> v;
-};
-
 struct group : detail::unique<MPI_Group_free> {
   group() = default;
   // Takes ownership of g.
@@ -366,7 +341,13 @@ maybe_static() {
 namespace detail {
 inline auto &
 registry() {
-  static auto & fin = finalizer::make();
+  static auto & fin = finalizer::make([](void * p) {
+    const keyval k(MPI_COMM_NULL_COPY_FN, [](MPI_Comm, int, void * a, void *) {
+      finalizer::destroy(a);
+      return MPI_SUCCESS;
+    });
+    test(MPI_Comm_set_attr(MPI_COMM_SELF, k, p));
+  });
   return fin;
 }
 } // namespace detail
@@ -549,6 +530,30 @@ template<class T>
 void
 bcast(std::span<T> t, int root = 0, MPI_Comm comm = MPI_COMM_WORLD) {
   test(FLECSI_MPI_C(MPI_Bcast)(t.data(), t.size(), type<T>(), root, comm));
+}
+
+template<class T>
+void
+bcastv(T & t, int root = 0, MPI_Comm comm = MPI_COMM_WORLD) {
+  if constexpr(bit_assignable_v<T>)
+    bcast(std::span(&t, 1), root, comm);
+  else {
+    const bool me = rank(comm) == root;
+    std::vector<std::byte> buf;
+    if(me)
+      buf = serial::put_tuple(t);
+    {
+      count_t n;
+      if(me)
+        n = buf.size();
+      bcastv(n, root, comm);
+      if(!me)
+        buf.resize(n);
+    }
+    bcast(std::span(buf), root, comm);
+    if(!me)
+      t = serial::read(buf)->get<T>();
+  }
 }
 
 /// Combine a value from every process.

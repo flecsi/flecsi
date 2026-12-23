@@ -20,6 +20,11 @@ template<class, Privileges>
 struct topology_accessor;
 } // namespace data
 
+namespace io {
+template<bool>
+struct cursor;
+}
+
 namespace topo {
 /// \addtogroup topology
 /// \{
@@ -104,6 +109,12 @@ struct topology<P, core_base> : core_base {
   template<class T, data::layout L, typename P::index_space S>
   [[nodiscard]] const data::copy_plan * ghost_copy(scheduler &,
     data::field_reference<T, L, P, S> const & f);
+
+  /// Handle checkpointing, issuing calls for subtopologies and their fields.
+  /// \tparam W write
+  /// \return \c coloring if \p W
+  template<bool W>
+  auto checkpoint(const io::cursor<W> &);
 };
 /// Each category must provide an alias template for \c specialization.
 template<class P>
@@ -275,6 +286,14 @@ struct specialization : specialization_base {
   /// \param t the topology instance, just constructed
   static void initialize(scheduler &, topology & t, coloring const &) {
     (void)t;
+  }
+
+  /// Nominate additional fields for checkpointing.
+  ///
+  /// This implementation does nothing.
+  /// \param f callable with \c std::string and a field definition
+  static void checkpoint(auto && f) {
+    (void)f;
   }
   /// \}
 };

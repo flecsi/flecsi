@@ -20,6 +20,7 @@ namespace flecsi::data {
 enum completeness { complete = 1, incomplete = 2 };
 using size2 = std::pair<std::size_t, util::id>; // rows, columns
 using subrow = std::pair<util::id, util::id>; // [begin, end)
+using point = std::pair<Color, util::id>;
 
 // The size types are independent of backend:
 struct prefixes_base {

@@ -263,6 +263,11 @@ struct multi_reference : convert_tag {
     return *m;
   }
 
+  template<layout L2, class T2 = T> // TODO: allow only safe casts
+  auto cast() const {
+    return multi_reference<T2, L2, Topo, S>(f, *m);
+  }
+
   // i indexes into the depth of the map rather than being a color directly.
   field_reference<T, L, typename Map::Borrow, S> data(Color i) const {
     return {f, map().data(i)};
@@ -299,6 +304,7 @@ inline constexpr bool portable_v =
 template<class T, data::layout L = data::dense>
 struct field : data::detail::field_base<T, L> {
   using value_type = T;
+  static constexpr auto layout = L;
 
   template<Privileges Priv>
   using accessor1 = data::accessor<L, T, Priv>;
@@ -335,6 +341,7 @@ struct field : data::detail::field_base<T, L> {
   template<class Topo, typename Topo::index_space Space = Topo::default_space()>
   struct definition : Register<Topo, Space> {
     using Topology = Topo;
+    static constexpr auto space = Space;
     using Field = field;
 
     /// The field reference type produced by this definition type.

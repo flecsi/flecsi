@@ -10,13 +10,19 @@ Release Notes
    and Fixed.
 
    Each such section discusses some subsequence of Build, Runtime, Data,
-   Execution, Topologies, Legion backend, MPI backend, HPX backend, On-node
+   Execution, I/O, Topologies, Legion backend, MPI backend, HPX backend, On-node
    parallelism, Utilities, and Logging.
 
    The bullets in each such discussion are in descending order of importance.
 
 Changes in v2.5.0
 +++++++++++++++++
+
+Possible incompatibilities
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+* Build
+
+  * ``ENABLE_HDF5`` is ignored (HDF5 is a required build dependency).
 
 Deprecated
 ^^^^^^^^^^
@@ -94,6 +100,11 @@ New features
   * ``future_kind`` is an alias for the type of the second ``future`` template parameter.
   * ``scheduler::predicated`` returns a scheduler variant whose task launches execute only if a ``future<bool>`` predicate is true.
   * ``scheduler::child`` returns a scheduler whose destruction waits on its task launches to complete.
+
+* I/O
+
+  * ``io::manifest`` and ``io::checkpoint_file`` store and restore topologies and their fields.
+    In this version, the ``ntree`` topology is not supported.
 
 * Topologies
 
