@@ -218,12 +218,14 @@ struct bind_impl {
     Legion::Context & legion_context,
     std::vector<Legion::PhysicalRegion> const & regions,
     std::vector<Legion::Future> const & futures,
-    const leg::bindings & which)
+    const leg::bindings & which,
+    Color group_size)
     : legion_runtime_(legion_runtime), legion_context_(legion_context),
       regions_(regions), futures_(futures), which(which),
       index_future(futures.size() - std::reduce(which.index_future.begin(),
                                       which.index_future.end(),
-                                      decltype(index_future)())) {
+                                      decltype(index_future)())),
+      group_size_(group_size) {
     flog_assert(
       which.index_future.size() == futures.size(), "future count mismatch");
   }
@@ -237,6 +239,16 @@ protected:
     const Legion::Task & t =
       *legion_runtime_->get_current_task(legion_context_);
     s = s.make(t.index_domain.get_volume(), t.index_point.point_data[0]);
+  }
+
+  void visit(exec::mapping::point & p) {
+    const Legion::Task & t =
+      *legion_runtime_->get_current_task(legion_context_);
+    space_base::tasks loc;
+    const util::equal_map m(t.index_domain.get_volume(), group_size_);
+    const auto [us, i] = m.invert(t.index_point.point_data[0]);
+    loc = loc.make(m[us].size(), i);
+    p.bind(loc);
   }
 
   // All accessors are handled in terms of their underlying raw accessors.
@@ -306,6 +318,7 @@ private:
   decltype(futures_.size()) future_id = 0;
   const leg::bindings & which;
   std::vector<Legion::Future>::size_type single_future = 0, index_future;
+  Color group_size_;
 };
 
 template<processor>

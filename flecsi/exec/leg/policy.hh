@@ -46,6 +46,8 @@ scheduler_predicated::launch(Args &&... args) {
   auto [pro, domain_size] =
     launch::prepare(params.params, std::forward<Args>(args)...);
   params.which = std::move(pro).bindings();
+  if(pro.group)
+    run::context_t::register_group_shard(pro.group->size());
   std::optional<leg::parameters<typename launch::Params>> sync_params;
   std::vector<std::byte> buf;
   if constexpr(launch::sync) {
@@ -53,15 +55,13 @@ scheduler_predicated::launch(Args &&... args) {
     // the various pointers to them in the one TaskArgument.
     flecsi_context.sync_params = &sync_params.emplace(std::move(params));
   }
-  else {
-    buf = util::serial::put_tuple(
-      flecsi_context.params.add(std::move(any), std::move(pro.group), [&] {
-        if constexpr(decltype(domain_size)::single)
-          return 1;
-        else
-          return domain_size.get();
-      }()));
-  }
+  buf = util::serial::put_tuple(flecsi_context.params.add(
+    launch::sync ? util::any{} : std::move(any), std::move(pro.group), [&] {
+      if constexpr(decltype(domain_size)::single)
+        return 1;
+      else
+        return domain_size.get();
+    }()));
 
   // Replace the MPI "processor type" with an actual flag:
   const auto task = leg::task_id<leg::task_wrapper<launch>,

@@ -43,31 +43,38 @@ public:
         if(closest(sock, p) == numa)
           numa_domain.push_back(p);
     }
+    register_group_shard(world.size());
   }
 
+  // Tasks that use a group are blocked over its ranks: the shard is a group
+  // rank, which select_task_options translates to a world rank.
   void select_sharding_functor(Legion::Mapping::MapperContext,
-    const Legion::Task &,
+    const Legion::Task & task,
     const SelectShardingFunctorInput &,
     SelectShardingFunctorOutput & out) override {
-    out.chosen_functor = block_shard;
+    out.chosen_functor = group_shard(world.size());
+    if(auto idx = try_idx(task))
+      if(const auto sz =
+           run::context::instance().params.try_get_group_size(*idx))
+        out.chosen_functor = group_shard(sz);
   }
   void select_sharding_functor(Legion::Mapping::MapperContext,
     const Legion::Copy &,
     const SelectShardingFunctorInput &,
     SelectShardingFunctorOutput & out) override {
-    out.chosen_functor = block_shard;
+    out.chosen_functor = group_shard(world.size());
   }
   void select_sharding_functor(Legion::Mapping::MapperContext,
     const Legion::Partition &,
     const SelectShardingFunctorInput &,
     SelectShardingFunctorOutput & out) override {
-    out.chosen_functor = block_shard;
+    out.chosen_functor = group_shard(world.size());
   }
   void select_sharding_functor(Legion::Mapping::MapperContext,
     const Legion::Fill &,
     const SelectShardingFunctorInput &,
     SelectShardingFunctorOutput & out) override {
-    out.chosen_functor = block_shard;
+    out.chosen_functor = group_shard(world.size());
   }
 
   Legion::LayoutConstraintID default_policy_select_layout_constraints(
@@ -175,12 +182,10 @@ public:
     Legion::Mapping::Mapper::TaskOptions & output) override {
     DefaultMapper::select_task_options(ctx, task, output);
     // Mysteriously, the top-level task has 16 bytes of argument.
-    if(task.arglen == sizeof(task_idx)) {
+    if(auto idx = try_idx(task))
       if(auto group =
            run::context::instance().params.map(run::index(task)).get_group();
         group && node_id < static_cast<std::size_t>(group->size())) {
-        // Prevent tracing to preserve group semantics.
-        output.memoize = false;
         const int id = node_id;
         int world_rank;
         MPI_Group_translate_ranks(*group, 1, &id, world, &world_rank);
@@ -189,7 +194,18 @@ public:
         output.initial_proc =
           node_id == space ? local_cpus[0] : remote_cpus[space];
       }
-    }
+  }
+
+  void memoize_operation(const Legion::Mapping::MapperContext ctx,
+    const Legion::Mappable & mappable,
+    const MemoizeInput & input,
+    MemoizeOutput & output) override {
+    DefaultMapper::memoize_operation(ctx, mappable, input, output);
+    if(const Legion::Task * const task = mappable.as_task())
+      if(auto idx = try_idx(*task))
+        if(run::context::instance().params.try_get_group_size(*idx))
+          // Prevent tracing to preserve group semantics.
+          output.memoize = false;
   }
 
   /// Implement \c gpu and \c omp tags and reuse or create
@@ -420,6 +436,13 @@ private:
     return s.str();
   }
 
+  static std::optional<task_idx> try_idx(const Legion::Task & t) {
+    // Mysteriously, the top-level task has 16 bytes of argument.
+    if(t.arglen == sizeof(task_idx))
+      return run::index(t);
+    return std::nullopt;
+  }
+
   Legion::Memory::Kind maybe_fb(Legion::Memory::Kind k) const {
     using namespace Legion;
     return local_kind == Processor::TOC_PROC ? Memory::GPU_FB_MEM : k;
@@ -577,37 +600,56 @@ private:
   Legion::Memory target_mem;
   decltype(local_cpus) numa_domain;
 
-  static inline Legion::ShardingID block_shard =
-    [id = Legion::Runtime::generate_static_sharding_id()] {
-      struct functor : Legion::ShardingFunctor {
-      private:
-        static auto map(const Legion::Domain & d, Color n) {
-          const Legion::Rect<1> r = d;
-          assert(!r.lo[0]);
-          return util::equal_map(r.hi[0] + 1, n);
-        }
+  struct group_functor : Legion::ShardingFunctor {
+    explicit group_functor(Color g) : g(g) {}
 
-        bool is_invertible() const override {
-          return true;
-        }
-        Legion::ShardID shard(const Legion::DomainPoint & p,
-          const Legion::Domain & d,
-          std::size_t ns) override {
-          return map(d, ns).bin(p.point_data[0]);
-        }
-        void invert(Legion::ShardID s,
-          const Legion::Domain &,
-          const Legion::Domain & d,
-          std::size_t ns,
-          std::vector<Legion::DomainPoint> & out) override {
-          const auto r = map(d, ns)[s];
-          out.assign(r.begin(), r.end());
-        }
-      };
-      Legion::Runtime::preregister_sharding_functor(id, new functor());
-      return id;
-    }();
+  private:
+    auto map(const Legion::Domain & d) const {
+      const Legion::Rect<1> r = d;
+      assert(!r.lo[0]);
+      return util::equal_map(r.hi[0] + 1, g);
+    }
 
+    bool is_invertible() const override {
+      return true;
+    }
+    Legion::ShardID shard(const Legion::DomainPoint & p,
+      const Legion::Domain & d,
+      std::size_t) override {
+      return map(d).bin(p.point_data[0]);
+    }
+    void invert(Legion::ShardID s,
+      const Legion::Domain &,
+      const Legion::Domain & d,
+      std::size_t,
+      std::vector<Legion::DomainPoint> & out) override {
+      if(s < g) {
+        const auto r = map(d)[s];
+        out.assign(r.begin(), r.end());
+      }
+      else
+        out.clear();
+    }
+
+    Color g;
+  };
+
+  static Legion::ShardingID group_shard(Color g) {
+    static const Legion::ShardingID base =
+      Legion::Runtime::get_runtime()->generate_library_sharding_ids(
+        "flecsi", run::context::instance().processes());
+    return base + g - 1;
+  }
+
+public:
+  static void register_group_shard(Color g) {
+    static std::set<Color> done;
+    if(done.insert(g).second)
+      Legion::Runtime::get_runtime()->register_sharding_functor(
+        group_shard(g), new group_functor(g), true);
+  }
+
+private:
   // used consistently
   static inline const Legion::OrderingConstraint soa_constraint = {
     {Legion::DimensionKind::DIM_Y,

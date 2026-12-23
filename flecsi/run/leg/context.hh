@@ -92,12 +92,16 @@ class param_locker {
     guard(param_locker & lk, task_idx i) : lk(lk), it(lk.tasks.find(i)) {
       flog_assert(it != lk.tasks.end(), "no such task");
     }
+    const std::shared_ptr<util::mpi::group> & get_group() const {
+      return it->second.group;
+    }
 
+  protected:
     param_locker & lk;
     Map::iterator it;
   };
 
-  struct exec_guard : private guard {
+  struct exec_guard : guard {
     using guard::guard;
     exec_guard(exec_guard &&) = delete;
     ~exec_guard() {
@@ -110,15 +114,11 @@ class param_locker {
     }
   };
 
-  struct map_guard : private guard {
+  struct map_guard : guard {
     using guard::guard;
     map_guard(map_guard &&) = delete;
     ~map_guard() {
       lk.phase_done<false>(it, &task::mapped);
-    }
-
-    const std::shared_ptr<util::mpi::group> & get_group() const {
-      return it->second.group;
     }
   };
 
@@ -173,6 +173,16 @@ public:
     return lease(), map_guard(*this, i);
   }
 
+  // For use after the entry could be released.
+  Color try_get_group_size(task_idx i) {
+    const auto lk = lease();
+    const auto it = tasks.find(i);
+    if(it == tasks.end() || !it->second.group) {
+      return 0;
+    }
+    return it->second.group->size();
+  }
+
   thread clean() {
     return thread(*this);
   }
@@ -223,6 +233,8 @@ struct context_t : context {
       ->get_current_task(Legion::Runtime::get_context())
       ->index_domain.get_volume();
   } // colors
+
+  static void register_group_shard(Color g);
 
   param_locker params;
   void * sync_params;
