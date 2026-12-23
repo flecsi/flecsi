@@ -353,11 +353,12 @@ struct cast {
     flog_assert(!e || p == e, "Wrong deserialization size");
   }
   template<class T>
+  [[deprecated("use scan or read")]]
   T get() const {
     return serial::get<T>(p);
   }
   template<class T>
-  operator T() const {
+  [[deprecated("use scan or read")]] operator T() const {
     return get<T>();
   }
 };
