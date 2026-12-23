@@ -532,6 +532,30 @@ bcast(std::span<T> t, int root = 0, MPI_Comm comm = MPI_COMM_WORLD) {
   test(FLECSI_MPI_C(MPI_Bcast)(t.data(), t.size(), type<T>(), root, comm));
 }
 
+template<class T>
+void
+bcastv(T & t, int root = 0, MPI_Comm comm = MPI_COMM_WORLD) {
+  if constexpr(bit_assignable_v<T>)
+    bcast(std::span(&t, 1), root, comm);
+  else {
+    const bool me = rank(comm) == root;
+    std::vector<std::byte> buf;
+    if(me)
+      buf = serial::put_tuple(t);
+    {
+      count_t n;
+      if(me)
+        n = buf.size();
+      bcastv(n, root, comm);
+      if(!me)
+        buf.resize(n);
+    }
+    bcast(std::span(buf), root, comm);
+    if(!me)
+      t = serial::read(buf)->get<T>();
+  }
+}
+
 /// Combine a value from every process.
 template<class T>
 T
